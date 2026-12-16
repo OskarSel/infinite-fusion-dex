@@ -1,8 +1,6 @@
 const STAT_KEYS = ["hp","atk","def","spa","spd","spe"];
 const STAT_NAMES = ["HP","Atak","Obrona","Sp. Atak","Sp. Obrona","Szybkość"];
-const SPRITE = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
-const LEGENDARY = new Set([144,145,146,150,151,243,244,245,249,250,251,377,378,379,380,381,382,383,384,385,386,
-  ...Array.from({length: 15}, (_, i) => 480 + i)]);
+const SPRITE = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${mons[id - 1].nat}.png`; // IF ids differ from national dex above #251
 const $ = id => document.getElementById(id);
 const cap = s => s.split("-").map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
 const badge = t => `<span class="type ${t}">${t}</span>`;
@@ -16,12 +14,13 @@ let mons = [], byName = {}, rows = [], shown = 50, MOVES = {}, LEARN = {}, CHART
 // Head gives HP/SpA/SpD, body gives Atk/Def/Spe (2/3 dominant + 1/3 other, floored).
 function fuse(h, b) {
   const hs = h.stats, bs = b.stats, dom = [0, 3, 4];
-  const stats = hs.map((_, i) => dom.includes(i)
-    ? Math.floor((2 * hs[i] + bs[i]) / 3) : Math.floor((2 * bs[i] + hs[i]) / 3));
-  const t1 = h.types[0];
-  let t2 = b.types[b.types.length - 1];
-  if (t2 === t1) t2 = b.types.length > 1 ? b.types[0] : null;
-  const types = t2 && t2 !== t1 ? [t1, t2] : [t1];
+  // Game code (FusedSpecies.rb): floor(2*dominant/3) + floor(other/3)
+  const calc = (d, o) => Math.floor(2 * d / 3) + Math.floor(o / 3);
+  const stats = hs.map((_, i) => dom.includes(i) ? calc(hs[i], bs[i]) : calc(bs[i], hs[i]));
+  // type1 = head type1 (Normal/Flying head gives Flying); type2 = body type2, or body type1 if type2 == type1
+  const t1 = h.types[0] === "normal" && h.types[1] === "flying" ? "flying" : h.types[0];
+  let t2 = b.types[1]; if (t2 === t1) t2 = b.types[0];
+  const types = t2 !== t1 ? [t1, t2] : [t1];
   const o = { h, b, stats, types, bst: stats.reduce((a, c) => a + c, 0) };
   STAT_KEYS.forEach((k, i) => o[k] = stats[i]);
   return o;
@@ -77,12 +76,21 @@ function renderResult() {
   renderBest();
   renderMoves();
 }
+const abName = n => ABDESC[n]?.n || cap(n), abDesc = n => ABDESC[n]?.d || "";
+// Game code: regular = [body ab0, head ab0]; extra slots = ab1 of each and hidden ability of each
+function fusedAbilities(f) {
+  const out = new Map(), rank = { reg: 0, alt: 1, hid: 2 };
+  const add = (n, tag, side) => { if (!n) return; const e = out.get(n) || { n, tag, from: [] };
+    if (!e.from.includes(side)) e.from.push(side); if (rank[tag] < rank[e.tag]) e.tag = tag; out.set(n, e); };
+  add(f.b.ab[0], "reg", "ciało"); add(f.h.ab[0], "reg", "głowa");
+  add(f.b.ab[1], "alt", "ciało"); add(f.h.ab[1], "alt", "głowa");
+  add(f.b.ha[0], "hid", "ciało"); add(f.h.ha[0], "hid", "głowa");
+  return [...out.values()];
+}
 function abilitiesHtml(f) {
-  const seen = new Map();
-  [["głowa", f.h], ["ciało", f.b]].forEach(([side, p]) => p.abilities.forEach(([n, hid]) => {
-    const e = seen.get(n) || { hid, from: [] }; e.from.push(side); e.hid = e.hid && hid; seen.set(n, e); }));
-  return `<div class="abil"><b>Zdolności</b> <span class="hint">(fuzja może mieć zdolność dowolnego składnika)</span>` +
-    [...seen].map(([n, e]) => `<div><span class="ab">${cap(n)}${e.hid ? " (ukryta)" : ""}</span> <span class="mini">${e.from.join("+")}</span> — ${ABDESC[n] || ""}</div>`).join("") + `</div>`;
+  const TAG = { reg: "", alt: " (druga)", hid: " (ukryta)" };
+  return `<div class="abil"><b>Zdolności</b> <span class="hint">(z kodu gry: zdolności obu składników)</span>` +
+    fusedAbilities(f).map(e => `<div><span class="ab">${abName(e.n)}${TAG[e.tag]}</span> <span class="mini">${e.from.join("+")}</span> — ${abDesc(e.n)}</div>`).join("") + `</div>`;
 }
 function reverseHtml(f) {
   if (f.h === f.b) return "";
@@ -174,7 +182,7 @@ function suggest() {
   const fm = $("favmode").value, noLeg = $("nolegend").checked;
   let list = rows.filter(f => {
     if (f.bst < minb) return false;
-    if (noLeg && (LEGENDARY.has(f.h.id) || LEGENDARY.has(f.b.id))) return false;
+    if (noLeg && (f.h.legendary || f.b.legendary)) return false;
     if (wantTypes.length) {
       const ok = all ? wantTypes.every(t => f.types.includes(t)) : wantTypes.some(t => f.types.includes(t));
       if (!ok) return false;
@@ -242,7 +250,7 @@ function suggestTeam() {
   const have = new Set(fs.flatMap(f => f.types));
   const unc = TYPES.filter(d => !fs.length || ![...have].some(t => (CHART[t]?.[d] ?? 1) > 1));
   const used = new Set(TEAM.flatMap(k => entryKey(k).split("-")));
-  const scored = rows.filter(f => f.bst >= 480 && !LEGENDARY.has(f.h.id) && !LEGENDARY.has(f.b.id)).map(f => {
+  const scored = rows.filter(f => f.bst >= 480 && !f.h.legendary && !f.b.legendary).map(f => {
     let s = f.bst / 40;
     weak.forEach(({ a, n }) => { const m = typeMult(a, f.types); s += (m === 0 ? 3 : m < 1 ? 2 : m > 1 ? -2 : 0) * n; });
     unc.forEach(d => { if (f.types.some(t => (CHART[t]?.[d] ?? 1) > 1)) s += 2; });
@@ -274,6 +282,7 @@ function showTab(t) {
 Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/${n}.json`).then(r => r.json())))
 .then(([data, mv, chart, abd]) => {
   mons = data; ABDESC = abd; FAVS = store.get('favs', []); TEAM = store.get('team', []); BUILDS = store.get('builds', []); MOVES = mv.moves; LEARN = mv.learn; CHART = chart; TYPES = Object.keys(chart);
+  migrateStorage();
   mons.forEach(m => { byName[m.name] = m; if (m.from) (KIDS[m.from] ||= []).push(m); });
   const opts = mons.map(m => `<option value="${m.id}">#${m.id} ${cap(m.name)}</option>`).join("");
   $("head").innerHTML = $("body").innerHTML = opts;
@@ -330,11 +339,12 @@ const SETUP = { physical: ["swords-dance","dragon-dance","bulk-up","hone-claws",
   special: ["nasty-plot","calm-mind","quiver-dance","tail-glow","agility","rock-polish"] };
 const RECOVER = ["recover","roost","softboiled","slack-off","milk-drink","synthesis","moonlight","morning-sun","wish","rest"];
 const SUPPORT = ["substitute","protect","toxic","will-o-wisp","thunder-wave","stealth-rock","reflect","light-screen"];
-const AB_PREF = { "huge-power": 10, "pure-power": 10, "speed-boost": 8, "adaptability": 7, "technician": 6, "sheer-force": 6, "guts": 6,
+const AB_PREF_RAW = { "huge-power": 10, "pure-power": 10, "speed-boost": 8, "adaptability": 7, "technician": 6, "sheer-force": 6, "guts": 6,
   "multiscale": 7, "intimidate": 5, "levitate": 5, "magic-guard": 5, "iron-fist": 4, "sniper": 4, "tinted-lens": 5, "thick-fat": 4, "flash-fire": 3,
   "water-absorb": 3, "volt-absorb": 3, "sap-sipper": 3, "poison-heal": 6, "regenerator": 6, "natural-cure": 3, "mold-breaker": 4, "moxie": 6,
   "analytic": 3, "hustle": 1, "compound-eyes": 3, "swift-swim": 3, "chlorophyll": 3, "sand-rush": 3, "unburden": 3, "download": 4, "prankster": 5, "serene-grace": 4,
   "marvel-scale": 3, "toxic-boost": 3, "flare-boost": 3, "reckless": 4, "rock-head": 3, "no-guard": 4, "skill-link": 5, "mummy": 2, "storm-drain": 3, "lightning-rod": 3 };
+const AB_PREF = Object.fromEntries(Object.entries(AB_PREF_RAW).map(([k, v]) => [k.replace(/-/g, ""), v]));
 function moveEff(m, f, cls) {
   if (!m || m.p <= 0 || !m.a || NO_MOVE.has(m.n) || (cls && m.c !== cls)) return 0;
   return m.p * Math.min(m.a, 100) / 100 * (f.types.includes(m.t) ? 1.5 : 1) * (PEN[m.n] ?? 1);
@@ -375,16 +385,16 @@ function bestMoveset(f, pref) {
 }
 function abilityPick(f) {
   const set = new Map();
-  [f.h, f.b].forEach(p => p.abilities.forEach(([n]) => set.set(n, (AB_PREF[n] ?? 1))));
+  fusedAbilities(f).forEach(({ n }) => set.set(n, (AB_PREF[n] ?? 1)));
   return [...set].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n]) => n);
 }
 function renderBest() {
   const f = cur(), r = bestMoveset(f, $("brole").value);
   if (!r.picks.length) { $("best").innerHTML = `<p class="hint">Ta fuzja nie ma sensownych ruchów atakujących.</p>`; return; }
   $("best").innerHTML = `<div class="moveset">` + r.picks.map(({ m, e, why }) => `<div class="mv"><div><b>${cap(m.n)}</b> ${badge(m.t)}</div>
-    <div class="mini">${m.p ? `${m.c} · moc ${m.p} · cel. ${m.a || "—"}` : "status"} · ${"l" in e.kinds ? `Lv ${e.kinds.l}` : e.kinds.t != null ? "TM/HM" : e.kinds.u != null ? "tutor" : "egg"}</div>
+    <div class="mini">${m.p ? `${m.c} · moc ${m.p} · cel. ${m.a || "—"}` : "status"} · ${"l" in e.kinds ? `Lv ${e.kinds.l}` : e.kinds.t != null ? "TM/Tutor" : e.kinds.u != null ? "tutor" : "egg"}</div>
     <div class="why">${why}</div></div>`).join("") + `</div>
-    <div class="hint">Zdolność: <b>${r.ab.map(cap).join(" lub ")}</b> · Charakter: <b>${r.nature}</b> · EV: <b>${r.evs}</b> · styl: ${r.cls === "physical" ? "fizyczny" : "specjalny"}</div>`;
+    <div class="hint">Zdolność: <b>${r.ab.map(abName).join(" lub ")}</b> · Charakter: <b>${r.nature}</b> · EV: <b>${r.evs}</b> · styl: ${r.cls === "physical" ? "fizyczny" : "specjalny"}</div>`;
 }
 
 /* ---------- Partner ---------- */
@@ -402,7 +412,7 @@ function findPartners() {
   if (!p) { $("partners").innerHTML = `<p class="hint">Nie znam takiego Pokémona — wybierz z listy podpowiedzi.</p>`; return; }
   const role = $("role").value, minb = +$("abst").value || 0, noLeg = $("nolegend").checked, pos = $("ppos").value;
   const list = rows.filter(f => (pos === "head" ? f.h.id === p.id : f.b.id === p.id) && f.bst >= minb &&
-    !(noLeg && (LEGENDARY.has(f.h.id) || LEGENDARY.has(f.b.id))));
+    !(noLeg && (f.h.legendary || f.b.legendary)));
   list.forEach(f => f.pre = ROLE[role](f) + defScore(f.types) * 3);
   list.sort((a, b) => b.pre - a.pre);
   renderSugList(list, role, "partners", `Najlepsi partnerzy dla ${cap(p.name)} (${pos === "head" ? "jako głowa" : "jako ciało"})`);
@@ -452,7 +462,7 @@ function renderDuel() {
 }
 function findCounters() {
   const B = duelSide("b"), minb = +$("cbst").value || 0, noLeg = $("cleg").checked, E = B.f;
-  const top = rows.filter(c => c.bst >= minb && !(noLeg && (LEGENDARY.has(c.h.id) || LEGENDARY.has(c.b.id)))).map(c => {
+  const top = rows.filter(c => c.bst >= minb && !(noLeg && (c.h.legendary || c.b.legendary))).map(c => {
     let s = c.bst / 40;
     const inc = Math.max(...E.types.map(t => typeMult(t, c.types)));
     s += inc === 0 ? 7 : inc < 1 ? 4 : inc > 1 ? -6 : 0;
@@ -468,7 +478,7 @@ function findCounters() {
 function initExtras() {
   const opts = $("head").innerHTML;
   ["ah", "ab", "bh", "bb"].forEach(id => $(id).innerHTML = opts);
-  $("ah").value = 445; $("ab").value = 376; $("bh").value = 6; $("bb").value = 130;
+  $("ah").value = byName["garchomp"].id; $("ab").value = byName["metagross"].id; $("bh").value = byName["charizard"].id; $("bb").value = byName["gyarados"].id;
   const fromCalc = p => { $(p + "h").value = $("head").value; $(p + "b").value = $("body").value; renderDuel(); };
   $("afromcalc").onclick = () => fromCalc("a"); $("bfromcalc").onclick = () => fromCalc("b");
   ["ah", "ab", "bh", "bb", "al", "bl"].forEach(id => $(id).oninput = renderDuel);
@@ -500,7 +510,7 @@ function autoBuild(f) {
   if (tank) { evs[0] = 252; evs[phys ? 2 : 4] = 252; evs[mi] = 4; nature = phys ? "Bold" : "Calm"; }
   else { evs[mi] = 252; if (fast) { evs[5] = 252; evs[0] = 4; } else { evs[0] = 252; evs[2] = 4; }
     nature = phys ? (fast ? "Jolly" : "Adamant") : (fast ? "Timid" : "Modest"); }
-  return { h: f.h.id, b: f.b.id, lvl: 50, nature, ability: r.ab[0] || f.h.abilities[0]?.[0] || "", ivs: [31, 31, 31, 31, 31, 31], evs,
+  return { h: f.h.id, b: f.b.id, lvl: 50, nature, ability: r.ab[0] || fusedAbilities(f)[0]?.n || "", ivs: [31, 31, 31, 31, 31, 31], evs,
     moves: [...r.picks.map(p => p.m && p.e.id), 0, 0, 0, 0].slice(0, 4) };
 }
 function loadBuild(bd, idx) {
@@ -517,9 +527,9 @@ function refreshBuilder(full) {
   if (full) {
     const fm = fusedMoves(f).map(e => ({ ...e, m: MOVES[e.id] })).filter(e => e.m).sort((a, b) => a.m.n.localeCompare(b.m.n));
     $("mvlist").innerHTML = fm.map(e => `<option value="${cap(e.m.n)}">`).join("");
-    const abs = [...new Set([...f.h.abilities, ...f.b.abilities].map(x => x[0]))];
+    const abs = fusedAbilities(f).map(x => x.n);
     if (!abs.includes(BD.ability)) BD.ability = abs[0] || "";
-    $("bdab").innerHTML = abs.map(n => `<option value="${n}">${cap(n)}</option>`).join("");
+    $("bdab").innerHTML = abs.map(n => `<option value="${n}">${abName(n)}</option>`).join("");
     $("bdab").value = BD.ability;
     $("bdnat").value = BD.nature;
     const valid = new Set(fm.map(e => e.id));
@@ -533,10 +543,10 @@ function refreshBuilder(full) {
   f.stats.forEach((v, i) => { $("bb" + i).textContent = v; $("bf" + i).textContent = fin[i]; });
   const tot = BD.evs.reduce((s, v) => s + v, 0);
   $("evtotal").textContent = tot; $("evtotal").className = tot > 510 ? "down" : "";
-  $("bdab-desc").textContent = BD.ability ? `${cap(BD.ability)}: ${ABDESC[BD.ability] || ""}` : "";
+  $("bdab-desc").textContent = BD.ability ? `${abName(BD.ability)}: ${abDesc(BD.ability)}` : "";
   for (let i = 0; i < 4; i++) {
     const id = BD.moves[i], m = MOVES[id], e = fusedMoves(f).find(x => x.id === id);
-    $("mcard" + i).innerHTML = m ? `${badge(m.t)} <span class="mini">${m.c} · moc ${m.p || "—"} · cel. ${m.a || "—"} · PP ${m.pp}${f.types.includes(m.t) && m.p ? " · ★ STAB" : ""} · ${e && "l" in e.kinds ? "Lv " + e.kinds.l : e && e.kinds.t != null ? "TM/HM" : e && e.kinds.u != null ? "tutor" : "egg"}</span>` : `<span class="mini">pusty slot</span>`;
+    $("mcard" + i).innerHTML = m ? `${badge(m.t)} <span class="mini">${m.c} · moc ${m.p || "—"} · cel. ${m.a || "—"} · PP ${m.pp}${f.types.includes(m.t) && m.p ? " · ★ STAB" : ""} · ${e && "l" in e.kinds ? "Lv " + e.kinds.l : e && e.kinds.t != null ? "TM/Tutor" : e && e.kinds.u != null ? "tutor" : "egg"}</span>` : `<span class="mini">pusty slot</span>`;
   }
   renderRating();
 }
@@ -591,7 +601,7 @@ function rateBuild(bd) {
   const ap = AB_PREF[bd.ability] ?? 1;
   cat["Zdolność"] = [Math.min(10, 3 + ap * 0.7), 10];
   const best = abilityPick(f)[0];
-  if (best && best !== bd.ability && (AB_PREF[best] ?? 1) > ap + 1) tips.push(`Rozważ zdolność ${cap(best)}.`);
+  if (best && best !== bd.ability && (AB_PREF[best] ?? 1) > ap + 1) tips.push(`Rozważ zdolność ${abName(best)}.`);
   const total = Math.round(Object.values(cat).reduce((s, [v]) => s + v, 0));
   const grade = total >= 90 ? "S" : total >= 80 ? "A" : total >= 70 ? "B" : total >= 55 ? "C" : total >= 40 ? "D" : "F";
   if (!tips.length) tips.push("Świetny build — nie widzę oczywistych błędów.");
@@ -640,8 +650,21 @@ function initBuilder() {
 function renderBuilds() {
   $("bcount").textContent = `(${BUILDS.length})`;
   $("builds").innerHTML = BUILDS.length ? BUILDS.map((bd, i) => { const f = fuse(mons[bd.h - 1], mons[bd.b - 1]), r = rateBuild(bd);
-    return `<div class="row"><span><b>${fname(f)}</b> ${f.types.map(badge).join(" ")} <span class="mini">Lv ${bd.lvl} · ${bd.nature} · ${cap(bd.ability || "—")} · ocena ${r.grade} (${r.total})</span>
+    return `<div class="row"><span><b>${fname(f)}</b> ${f.types.map(badge).join(" ")} <span class="mini">Lv ${bd.lvl} · ${bd.nature} · ${(bd.ability ? abName(bd.ability) : "—")} · ocena ${r.grade} (${r.total})</span>
       <div class="mini">${bd.moves.filter(Boolean).map(id => cap(MOVES[id]?.n || "?")).join(", ")}</div></span>
       <span><button data-act="openbuild" data-i="${i}">Edytuj</button> <button data-act="buildteam" data-i="${i}">+ Drużyna</button> <button data-act="rmbuild" data-i="${i}">✕</button></span></div>`; }).join("")
     : `<p class="hint">Brak zapisanych buildów — użyj „Zapisz build” w zakładce Personalizuj.</p>`;
+}
+
+/* ---------- Migracja zapisów (stare ID z PokeAPI → numeracja gry) ---------- */
+function migrateStorage() {
+  if (store.get("dataver", 1) >= 2) return;
+  const toIf = id => id <= 251 ? id : (mons.find(m => m.nat === id)?.id || 0);
+  const k2 = k => { const [h, b] = k.split("-").map(Number); const H = toIf(h), B = toIf(b); return H && B ? `${H}-${B}` : null; };
+  const o2 = o => { const H = toIf(o.h), B = toIf(o.b); if (!H || !B) return null;
+    return { ...o, h: H, b: B, moves: [0, 0, 0, 0] }; };
+  FAVS = FAVS.map(k2).filter(Boolean);
+  TEAM = TEAM.map(e => typeof e === "string" ? k2(e) : o2(e)).filter(Boolean);
+  BUILDS = BUILDS.map(o2).filter(Boolean);
+  store.set("favs", FAVS); store.set("team", TEAM); store.set("builds", BUILDS); store.set("dataver", 2);
 }

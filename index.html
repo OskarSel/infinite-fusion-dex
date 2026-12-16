@@ -36,11 +36,11 @@
     </section>
     <section class="card">
       <h2>Ruchy fuzji <small id="mcount"></small></h2>
-      <p class="hint">Fuzja uczy się ruchów obu składników (Black 2 / White 2). Poziomy ruchów z poziomu pochodzą z listy danego składnika. ★ = STAB (ruch typu fuzji).</p>
+      <p class="hint">Fuzja uczy się ruchów obu składników (listy z gry). Poziomy ruchów z poziomu pochodzą z listy danego składnika. ★ = STAB (ruch typu fuzji).</p>
       <div class="filters">
         <div id="mtabs" class="seg">
-          <button data-m="l" class="on">Poziom</button><button data-m="t">TM/HM</button>
-          <button data-m="u">Tutor</button><button data-m="e">Egg</button><button data-m="all">Wszystkie</button>
+          <button data-m="l" class="on">Poziom</button><button data-m="t">TM/Tutor</button>
+          <button data-m="e">Egg</button><button data-m="all">Wszystkie</button>
         </div>
         <input id="mq" placeholder="Szukaj ruchu lub typu…">
         <label class="inline"><input id="mdmg" type="checkbox"> tylko atakujące</label>
@@ -188,7 +188,7 @@
     <button id="more">Pokaż więcej</button>
   </div>
 </main>
-<footer>Dane: PokeAPI (Black 2 / White 2). Wzór fuzji: głowa → HP/SpA/SpD, ciało → Atk/Def/Spe (2/3 dominujące + 1/3 drugie).</footer>
+<footer>Dane i wzory wyciągnięte z plików gry Pokémon Infinite Fusion (repo infinitefusion-e18). Fuzja: głowa → HP/SpA/SpD, ciało → Atk/Def/Spe; stat = ⌊2·dominujący/3⌋ + ⌊drugi/3⌋.</footer>
 <script src="app.js"></script>
 </body>
 </html>
