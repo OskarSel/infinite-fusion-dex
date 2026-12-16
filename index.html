@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Infinite Fusion Dex</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Infinite Fusion Dex</h1>
+  <p>Wybierz głowę i ciało – zobacz statystyki i BST fuzji.</p>
+</header>
+<main>
+  <section class="picker">
+    <label>Głowa <select id="head"></select></label>
+    <button id="swap" title="Zamień">⇄</button>
+    <label>Ciało <select id="body"></select></label>
+    <button id="rand">Losuj</button>
+  </section>
+  <section id="result" class="card"></section>
+  <section>
+    <h2>Wszystkie fuzje <small id="count"></small></h2>
+    <div class="filters">
+      <input id="q" placeholder="Szukaj (nazwa, typ)…">
+      <label>Min BST <input id="minbst" type="number" value="0" step="10"></label>
+      <label>Sortuj
+        <select id="sort">
+          <option value="bst">BST</option><option value="hp">HP</option><option value="atk">Atak</option>
+          <option value="def">Obrona</option><option value="spa">Sp. Atak</option><option value="spd">Sp. Obrona</option>
+          <option value="spe">Szybkość</option><option value="id">Numer</option>
+        </select>
+      </label>
+    </div>
+    <table id="tbl"><thead><tr>
+      <th>Głowa</th><th>Ciało</th><th>Typy</th><th>HP</th><th>Atk</th><th>Def</th><th>SpA</th><th>SpD</th><th>Spe</th><th>BST</th>
+    </tr></thead><tbody></tbody></table>
+    <button id="more">Pokaż więcej</button>
+  </section>
+</main>
+<footer>Dane: PokeAPI. Wzór fuzji: głowa → HP/SpA/SpD, ciało → Atk/Def/Spe (2/3 dominujące + 1/3 drugie).</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+:root{color-scheme:dark}
+body{margin:0;font:15px system-ui,sans-serif;background:#14161c;color:#e8e8ee}
+header,main,footer{max-width:960px;margin:auto;padding:12px 16px}
+h1{margin:16px 0 4px}header p{margin:0;color:#9aa}
+.picker,.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}
+select,input,button{background:#222633;color:inherit;border:1px solid #394055;border-radius:6px;padding:7px 10px;font:inherit}
+button{cursor:pointer}label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#9aa}
+.card{background:#1c202b;border-radius:10px;padding:16px;margin:12px 0}
+.sprites{display:flex;align-items:center;gap:12px}.sprites img{width:96px;height:96px;image-rendering:pixelated}
+.stat{display:grid;grid-template-columns:90px 1fr 40px;gap:8px;align-items:center;margin:5px 0}
+.bar{background:#2a3040;height:10px;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:#5b8def}
+.bst{margin-top:10px;font-size:18px}
+table{width:100%;border-collapse:collapse}th,td{padding:5px 6px;text-align:left;border-bottom:1px solid #2a3040}
+th{color:#9aa;font-size:12px}
+.type{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#555;text-transform:capitalize}
+.fire{background:#c9561f}.water{background:#2f6fd0}.grass{background:#3a9a46}.electric{background:#b99a10}
+.psychic{background:#c23f78}.ice{background:#4aa9b8}.dragon{background:#5a3fc2}.dark{background:#4a3d3a}
+.fighting{background:#a02c2c}.poison{background:#8a3fa8}.ground{background:#9a7a3a}.flying{background:#7a8fd0}
+.bug{background:#7a9a22}.rock{background:#8a7a3a}.ghost{background:#5a4a8a}.steel{background:#6a7a8a}
+.normal{background:#7a7a6a}.fairy{background:#c27ab0}
+footer{color:#789;font-size:12px}
