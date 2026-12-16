@@ -9,17 +9,66 @@
 <body>
 <header>
   <h1>Infinite Fusion Dex</h1>
-  <p>Wybierz głowę i ciało – zobacz statystyki i BST fuzji.</p>
+  <p>Podgląd fuzji, ich ruchów i asystent, który podpowie dobre kombinacje.</p>
+  <nav id="tabs">
+    <button data-tab="calc" class="on">Kalkulator i ruchy</button>
+    <button data-tab="assist">Asystent</button>
+    <button data-tab="all">Wszystkie fuzje</button>
+  </nav>
 </header>
 <main>
-  <section class="picker">
-    <label>Głowa <select id="head"></select></label>
-    <button id="swap" title="Zamień">⇄</button>
-    <label>Ciało <select id="body"></select></label>
-    <button id="rand">Losuj</button>
-  </section>
-  <section id="result" class="card"></section>
-  <section>
+  <!-- KALKULATOR -->
+  <div id="tab-calc" class="tab">
+    <section class="picker">
+      <label>Głowa <select id="head"></select></label>
+      <button id="swap" title="Zamień">⇄</button>
+      <label>Ciało <select id="body"></select></label>
+      <button id="rand">Losuj</button>
+    </section>
+    <section id="result" class="card"></section>
+    <section class="card">
+      <h2>Ruchy fuzji <small id="mcount"></small></h2>
+      <p class="hint">Fuzja uczy się ruchów obu składników (Black 2 / White 2). Poziomy ruchów z poziomu pochodzą z listy danego składnika. ★ = STAB (ruch typu fuzji).</p>
+      <div class="filters">
+        <div id="mtabs" class="seg">
+          <button data-m="l" class="on">Poziom</button><button data-m="t">TM/HM</button>
+          <button data-m="u">Tutor</button><button data-m="e">Egg</button><button data-m="all">Wszystkie</button>
+        </div>
+        <input id="mq" placeholder="Szukaj ruchu lub typu…">
+        <label class="inline"><input id="mdmg" type="checkbox"> tylko atakujące</label>
+        <label class="inline"><input id="mstab" type="checkbox"> tylko STAB</label>
+      </div>
+      <table id="mtbl"><thead><tr><th>Lv</th><th>Ruch</th><th>Typ</th><th>Kat.</th><th>Moc</th><th>Cel.</th><th>PP</th><th>Od</th></tr></thead><tbody></tbody></table>
+    </section>
+  </div>
+
+  <!-- ASYSTENT -->
+  <div id="tab-assist" class="tab" hidden>
+    <section class="card">
+      <h2>Asystent fuzji</h2>
+      <p class="hint">Powiedz, czego szukasz, a asystent zaproponuje najlepsze fuzje.</p>
+      <div class="field"><span>Typy fuzji (zaznacz, żeby wymagać)</span><div id="atypes" class="chips"></div>
+        <label class="inline"><select id="tmode"><option value="any">dowolny z zaznaczonych</option><option value="all">wszystkie zaznaczone naraz</option></select></label></div>
+      <div class="field"><span>Ulubione Pokémony (opcjonalnie, do 3)</span>
+        <div class="favs"><input list="monlist" id="fav1" placeholder="np. gengar"><input list="monlist" id="fav2" placeholder="np. dragonite"><input list="monlist" id="fav3" placeholder="…"></div>
+        <label class="inline"><select id="favmode"><option value="any">fuzja zawiera przynajmniej jednego</option><option value="head">ulubiony jako głowa</option><option value="body">ulubiony jako ciało</option></select></label>
+        <datalist id="monlist"></datalist></div>
+      <div class="filters">
+        <label>Rola
+          <select id="role">
+            <option value="balanced">Uniwersalna (BST)</option><option value="phys">Fizyczny atakujący</option>
+            <option value="spec">Specjalny atakujący</option><option value="tank">Tank</option><option value="fast">Szybki</option>
+          </select></label>
+        <label>Min BST <input id="abst" type="number" value="500" step="10"></label>
+        <label class="inline"><input id="nolegend" type="checkbox" checked> bez legendarnych</label>
+        <button id="suggest">Podpowiedz fuzje</button>
+      </div>
+    </section>
+    <section id="suggestions"></section>
+  </div>
+
+  <!-- WSZYSTKIE -->
+  <div id="tab-all" class="tab" hidden>
     <h2>Wszystkie fuzje <small id="count"></small></h2>
     <div class="filters">
       <input id="q" placeholder="Szukaj (nazwa, typ)…">
@@ -36,9 +85,9 @@
       <th>Głowa</th><th>Ciało</th><th>Typy</th><th>HP</th><th>Atk</th><th>Def</th><th>SpA</th><th>SpD</th><th>Spe</th><th>BST</th>
     </tr></thead><tbody></tbody></table>
     <button id="more">Pokaż więcej</button>
-  </section>
+  </div>
 </main>
-<footer>Dane: PokeAPI. Wzór fuzji: głowa → HP/SpA/SpD, ciało → Atk/Def/Spe (2/3 dominujące + 1/3 drugie).</footer>
+<footer>Dane: PokeAPI (Black 2 / White 2). Wzór fuzji: głowa → HP/SpA/SpD, ciało → Atk/Def/Spe (2/3 dominujące + 1/3 drugie).</footer>
 <script src="app.js"></script>
 </body>
 </html>

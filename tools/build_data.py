@@ -23,3 +23,31 @@ for i in sorted(mons):
                 "stats": [s[k] for k in range(1, 7)]})  # hp atk def spa spd spe
 json.dump(out, open("data/pokemon.json", "w"), separators=(",", ":"))
 print(len(out), "pokemon written")
+
+# --- moves, learnsets (Black 2 / White 2 = version group 14), type chart ---
+VG = "14"
+CLASS = {"1": "status", "2": "physical", "3": "special"}
+mv = {}
+for r in rows("moves"):
+    mv[int(r["id"])] = {"n": r["identifier"], "t": types.get(int(r["type_id"])),
+        "c": CLASS.get(r["damage_class_id"]), "p": int(r["power"] or 0),
+        "a": int(r["accuracy"] or 0), "pp": int(r["pp"] or 0)}
+METHOD = {"1": "l", "2": "e", "3": "u", "4": "t"}  # level-up, egg, tutor, machine
+learn = {}
+for r in rows("pokemon_moves"):
+    i = int(r["pokemon_id"])
+    if r["version_group_id"] != VG or i not in mons or r["pokemon_move_method_id"] not in METHOD: continue
+    d = learn.setdefault(str(i), {"l": [], "t": [], "e": [], "u": []})
+    k = METHOD[r["pokemon_move_method_id"]]
+    m = int(r["move_id"])
+    d[k].append([m, int(r["level"])] if k == "l" else m)
+used = {m if isinstance(m, int) else m[0] for d in learn.values() for k in d.values() for m in k}
+json.dump({"moves": {str(k): v for k, v in mv.items() if k in used}, "learn": learn},
+          open("data/moves.json", "w"), separators=(",", ":"))
+chart = {}
+for r in rows("type_efficacy"):
+    a, d = types.get(int(r["damage_type_id"])), types.get(int(r["target_type_id"]))
+    if a and d and int(r["damage_type_id"]) < 100 and int(r["target_type_id"]) < 100:
+        chart.setdefault(a, {})[d] = int(r["damage_factor"]) / 100
+json.dump(chart, open("data/typechart.json", "w"), separators=(",", ":"))
+print(len(used), "moves,", len(learn), "learnsets written")
