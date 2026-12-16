@@ -44,6 +44,20 @@ function renderEvo(side) {
     nexts.map(n => `<button class="evb up" data-side="${side}" data-to="${n.id}">▲ Ewoluuj w ${cap(n.name)}</button>`).join("") +
     `<div class="chain">${fam.map(({ m, d }) => `<button class="chip2 ${m.id === id ? "on" : ""}" data-side="${side}" data-to="${m.id}" style="margin-left:${d * 8}px">${cap(m.name)}</button>`).join("")}</div>`;
 }
+function syncSearch() {
+  [["sh", "head"], ["sb", "body"]].forEach(([i, s]) => { if (document.activeElement !== $(i)) $(i).value = ""; });
+}
+function bindSearch() {
+  [["sh", "head"], ["sb", "body"]].forEach(([i, s]) => {
+    const pick = () => { const v = $(i).value.trim().toLowerCase().replace(/^#/, "");
+      const m = byName[v] || (/^\d+$/.test(v) ? mons[+v - 1] : null) ||
+        (v.length >= 3 ? mons.find(x => x.name.startsWith(v)) : null);
+      if (m) { $(s).value = m.id; renderResult(); } };
+    $(i).addEventListener("input", () => { const v = $(i).value.trim().toLowerCase(); if (byName[v]) pick(); });
+    $(i).addEventListener("change", () => { pick(); $(i).value = ""; });
+    $(i).addEventListener("keydown", e => { if (e.key === "Enter") { pick(); $(i).value = ""; $(i).blur(); } });
+  });
+}
 function renderResult() {
   renderEvo("head"); renderEvo("body");
   const f = cur(), {h, b} = f;
@@ -263,7 +277,7 @@ Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/
   const m = location.hash.match(/h=(\d+)&b=(\d+)/);
   $("head").value = m && +m[1] <= mons.length ? m[1] : 25; $("body").value = m && +m[2] <= mons.length ? m[2] : 6;
   for (const h of mons) for (const b of mons) if (h !== b) rows.push(fuse(h, b));
-  renderResult(); buildTable(); renderTeam(); renderFavs(); initExtras();
+  bindSearch(); renderResult(); buildTable(); renderTeam(); renderFavs(); initExtras();
   $("head").onchange = $("body").onchange = renderResult;
   document.querySelector(".picker").addEventListener("click", e => { const t = e.target.closest("[data-to]");
     if (t) { $(t.dataset.side).value = t.dataset.to; renderResult(); } });
