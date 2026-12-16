@@ -6,13 +6,15 @@ Zakładki: **Kalkulator i ruchy** (ruchy z poziomu/TM/tutor/egg obu składników
 
 Kalkulator pokazuje też zdolności obu składników, porównanie z odwróconą fuzją i pozwala skopiować link do konkretnej fuzji (`#h=94&b=149`). **Najlepszy moveset** (4 ruchy: STAB, pokrycie typów, setup/regeneracja + zdolność, charakter i EV), **Pojedynek i porównanie** (porównanie dwóch fuzji, uproszczony kalkulator obrażeń z poziomami, wyszukiwarka kontr) oraz **wyszukiwarka najlepszego partnera** dla wybranego Pokémona w zakładce Asystent.
 
-**Personalizuj fuzję**: poziom, charakter, zdolność, IV/EV (limit 510), własne ruchy (wyszukiwanie wśród ruchów fuzji), przeliczone staty oraz **oceniacz** (0–100, ocena S–F, wskazówki). Build można zapisać albo dodać do drużyny i później edytować.
+**Personalizuj fuzję**: poziom, charakter, zdolność, IV/EV (limit 510), własne ruchy (wyszukiwanie wśród ruchów fuzji lub wszystkich ruchów gry – przydatne przy TM z randomizera), przeliczone staty oraz **oceniacz** (0–100, ocena S–F, wskazówki). Build można zapisać albo dodać do drużyny i później edytować.
 
 Każdą część fuzji można ewoluować lub cofnąć (przyciski „▲ Ewoluuj” / „▼ Cofnij” oraz lista całej linii ewolucyjnej, także gałęzie jak Ralts → Gardevoir/Gallade) – statystyki, typy, zdolności i ruchy przeliczają się od razu.
 
 Ulubione i drużyna zapisują się w przeglądarce (localStorage).
 
 ## Uruchomienie
+Najprościej: `python3 tools/make_offline.py` tworzy pojedynczy plik `infinite-fusion-dex-offline.html`, który otwierasz dwuklikiem. Albo uruchom `uruchom.bat` (Windows) / `uruchom.sh` (Linux, macOS).
+
 ```bash
 python3 -m http.server 8000   # potem http://localhost:8000
 ```

@@ -526,13 +526,14 @@ function refreshBuilder(full) {
   $("bdupdate").hidden = bdEdit < 0;
   if (full) {
     const fm = fusedMoves(f).map(e => ({ ...e, m: MOVES[e.id] })).filter(e => e.m).sort((a, b) => a.m.n.localeCompare(b.m.n));
-    $("mvlist").innerHTML = fm.map(e => `<option value="${cap(e.m.n)}">`).join("");
+    const allMoves = $("bdall").checked;
+    $("mvlist").innerHTML = (allMoves ? Object.values(MOVES).sort((x, y) => x.n.localeCompare(y.n)).map(m => ({ m })) : fm).map(e => `<option value="${cap(e.m.n)}">`).join("");
     const abs = fusedAbilities(f).map(x => x.n);
     if (!abs.includes(BD.ability)) BD.ability = abs[0] || "";
     $("bdab").innerHTML = abs.map(n => `<option value="${n}">${abName(n)}</option>`).join("");
     $("bdab").value = BD.ability;
     $("bdnat").value = BD.nature;
-    const valid = new Set(fm.map(e => e.id));
+    const valid = allMoves ? new Set(Object.keys(MOVES).map(Number)) : new Set(fm.map(e => e.id));
     BD.moves = BD.moves.map(id => valid.has(id) ? id : 0);
     $("bdmoves").innerHTML = [0, 1, 2, 3].map(i => `<div class="mslot"><div class="filters"><input class="mvin" data-i="${i}" list="mvlist" placeholder="Ruch ${i + 1} — szukaj…" value="${BD.moves[i] ? cap(MOVES[BD.moves[i]].n) : ""}" autocomplete="off"><button data-clr="${i}">✕</button></div><div class="mcard" id="mcard${i}"></div></div>`).join("");
     $("bdstats").querySelector("tbody").innerHTML = SN.map((n, i) => `<tr><td>${n}</td><td id="bb${i}"></td>
@@ -546,7 +547,7 @@ function refreshBuilder(full) {
   $("bdab-desc").textContent = BD.ability ? `${abName(BD.ability)}: ${abDesc(BD.ability)}` : "";
   for (let i = 0; i < 4; i++) {
     const id = BD.moves[i], m = MOVES[id], e = fusedMoves(f).find(x => x.id === id);
-    $("mcard" + i).innerHTML = m ? `${badge(m.t)} <span class="mini">${m.c} · moc ${m.p || "—"} · cel. ${m.a || "—"} · PP ${m.pp}${f.types.includes(m.t) && m.p ? " · ★ STAB" : ""} · ${e && "l" in e.kinds ? "Lv " + e.kinds.l : e && e.kinds.t != null ? "TM/Tutor" : e && e.kinds.u != null ? "tutor" : "egg"}</span>` : `<span class="mini">pusty slot</span>`;
+    $("mcard" + i).innerHTML = m ? `${badge(m.t)} <span class="mini">${m.c} · moc ${m.p || "—"} · cel. ${m.a || "—"} · PP ${m.pp}${f.types.includes(m.t) && m.p ? " · ★ STAB" : ""} · ${!e ? "spoza listy fuzji (np. TM z randomizera)" : "l" in e.kinds ? "Lv " + e.kinds.l : e.kinds.t != null ? "TM/Tutor" : "egg"}</span>` : `<span class="mini">pusty slot</span>`;
   }
   renderRating();
 }
@@ -636,6 +637,7 @@ function initBuilder() {
   $("evreset").onclick = () => { BD.evs = [0, 0, 0, 0, 0, 0]; refreshBuilder(true); };
   $("ivmax").onclick = () => { BD.ivs = [31, 31, 31, 31, 31, 31]; refreshBuilder(true); };
   const moveByName = v => { const k = v.trim().toLowerCase(); const f = bdFusion();
+    if ($("bdall").checked) { const hit = Object.entries(MOVES).find(([, m]) => cap(m.n).toLowerCase() === k); return hit ? +hit[0] : 0; }
     const e = fusedMoves(f).find(x => MOVES[x.id] && cap(MOVES[x.id].n).toLowerCase() === k); return e ? e.id : 0; };
   $("bdmoves").addEventListener("input", e => { if (!e.target.classList.contains("mvin")) return;
     const id = moveByName(e.target.value); if (id) { BD.moves[+e.target.dataset.i] = id; refreshBuilder(false); } });
@@ -643,6 +645,7 @@ function initBuilder() {
     const i = +e.target.dataset.i, id = moveByName(e.target.value); BD.moves[i] = id; if (!id) e.target.value = ""; refreshBuilder(false); });
   $("bdmoves").addEventListener("click", e => { const i = e.target.dataset.clr; if (i === undefined) return;
     BD.moves[+i] = 0; document.querySelector(`.mvin[data-i="${i}"]`).value = ""; refreshBuilder(false); });
+  $("bdall").onchange = () => refreshBuilder(true);
   $("bdsave").onclick = () => { BUILDS.push(JSON.parse(JSON.stringify(BD))); store.set("builds", BUILDS); renderBuilds(); $("bdsave").textContent = "✓ Zapisano"; setTimeout(() => $("bdsave").textContent = "💾 Zapisz build", 1500); };
   $("bdteam").onclick = () => { if (TEAM.length >= 6) return alert("Drużyna ma już 6 fuzji."); TEAM.push(JSON.parse(JSON.stringify(BD))); store.set("team", TEAM); renderTeam(); $("bdteam").textContent = "✓ Dodano"; setTimeout(() => $("bdteam").textContent = "+ Do drużyny", 1500); };
   $("bdupdate").onclick = () => { if (bdEdit >= 0) { TEAM[bdEdit] = JSON.parse(JSON.stringify(BD)); store.set("team", TEAM); renderTeam(); $("bdupdate").textContent = "✓ Zaktualizowano"; setTimeout(() => $("bdupdate").textContent = "✔ Zaktualizuj w drużynie", 1500); } };
