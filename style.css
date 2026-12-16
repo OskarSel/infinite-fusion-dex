@@ -48,3 +48,10 @@ label.inline{flex-direction:row;align-items:center;gap:6px;font-size:13px}
 .evb{font-size:12px;padding:4px 8px}.evb.up{border-color:#6fd07a;color:#6fd07a}
 .chain{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%}
 .chip2{font-size:11px;padding:2px 8px;border-radius:10px}.chip2.on{background:#5b8def;border-color:#5b8def}
+.moveset{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:8px 0}
+.mv{background:#222633;border-radius:8px;padding:8px 10px}
+.duelgrid,.duelmoves{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.side{display:grid;gap:8px;align-content:start}.side h3{margin:0}
+.cmp td.win{color:#6fd07a;font-weight:700}
+.verdict{font-size:16px;margin:12px 0 0}
+h3{margin:12px 0 6px}

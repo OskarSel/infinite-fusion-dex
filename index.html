@@ -14,6 +14,7 @@
     <button data-tab="calc" class="on">Kalkulator i ruchy</button>
     <button data-tab="assist">Asystent</button>
     <button data-tab="team">Drużyna i zapisane</button>
+    <button data-tab="duel">Pojedynek i porównanie</button>
     <button data-tab="all">Wszystkie fuzje</button>
   </nav>
 </header>
@@ -27,6 +28,11 @@
       <button id="rand">Losuj</button>
     </section>
     <section id="result" class="card"></section>
+    <section class="card">
+      <h2>Najlepszy moveset</h2>
+      <div class="filters"><label>Styl <select id="brole"><option value="auto">Auto</option><option value="physical">Fizyczny</option><option value="special">Specjalny</option></select></label></div>
+      <div id="best"></div>
+    </section>
     <section class="card">
       <h2>Ruchy fuzji <small id="mcount"></small></h2>
       <p class="hint">Fuzja uczy się ruchów obu składników (Black 2 / White 2). Poziomy ruchów z poziomu pochodzą z listy danego składnika. ★ = STAB (ruch typu fuzji).</p>
@@ -66,6 +72,16 @@
       </div>
     </section>
     <section id="suggestions"></section>
+    <section class="card">
+      <h2>Znajdź najlepszego partnera</h2>
+      <p class="hint">Wybierz Pokémona, a asystent znajdzie najlepsze połączenia z nim (używa roli i min BST z formularza wyżej).</p>
+      <div class="filters">
+        <label>Pokémon <input list="monlist" id="pfav" placeholder="np. gengar"></label>
+        <label>Jako <select id="ppos"><option value="head">głowa</option><option value="body">ciało</option></select></label>
+        <button id="pfind">Znajdź partnerów</button>
+      </div>
+      <div id="partners"></div>
+    </section>
   </div>
 
   <!-- DRUŻYNA -->
@@ -81,6 +97,32 @@
     <section class="card">
       <h2>Zapisane fuzje <small id="favcount"></small></h2>
       <div id="favs"></div>
+    </section>
+  </div>
+
+  <!-- POJEDYNEK -->
+  <div id="tab-duel" class="tab" hidden>
+    <section class="card">
+      <h2>Pojedynek i porównanie</h2>
+      <p class="hint">Porównaj dwie fuzje, zobacz uproszczone obliczenia obrażeń (neutralny charakter, 31 IV, 0 EV, bez przedmiotów i zdolności) i znajdź kontry na przeciwnika.</p>
+      <div class="duelgrid">
+        <div class="side"><h3>Fuzja A (Twoja)</h3>
+          <label>Głowa <select id="ah"></select></label><label>Ciało <select id="ab"></select></label>
+          <label>Poziom <input id="al" type="number" value="50" min="1" max="100"></label>
+          <button id="afromcalc">Pobierz z kalkulatora</button></div>
+        <div class="side"><h3>Fuzja B (przeciwnik)</h3>
+          <label>Głowa <select id="bh"></select></label><label>Ciało <select id="bb"></select></label>
+          <label>Poziom <input id="bl" type="number" value="50" min="1" max="100"></label>
+          <button id="bfromcalc">Pobierz z kalkulatora</button></div>
+      </div>
+    </section>
+    <section class="card" id="duelout"></section>
+    <section class="card">
+      <h2>Kontry na fuzję B</h2>
+      <div class="filters"><label>Min BST <input id="cbst" type="number" value="500" step="10"></label>
+        <label class="inline"><input id="cleg" type="checkbox" checked> bez legendarnych</label>
+        <button id="cfind">Znajdź kontry</button></div>
+      <div id="counters"></div>
     </section>
   </div>
 

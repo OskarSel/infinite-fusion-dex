@@ -59,6 +59,7 @@ function renderResult() {
       <button data-act="team">+ Do drużyny</button>
       <button data-act="link">🔗 Kopiuj link</button></div>`;
   location.hash = `h=${h.id}&b=${b.id}`;
+  renderBest();
   renderMoves();
 }
 function abilitiesHtml(f) {
@@ -262,7 +263,7 @@ Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/
   const m = location.hash.match(/h=(\d+)&b=(\d+)/);
   $("head").value = m && +m[1] <= mons.length ? m[1] : 25; $("body").value = m && +m[2] <= mons.length ? m[2] : 6;
   for (const h of mons) for (const b of mons) if (h !== b) rows.push(fuse(h, b));
-  renderResult(); buildTable(); renderTeam(); renderFavs();
+  renderResult(); buildTable(); renderTeam(); renderFavs(); initExtras();
   $("head").onchange = $("body").onchange = renderResult;
   document.querySelector(".picker").addEventListener("click", e => { const t = e.target.closest("[data-to]");
     if (t) { $(t.dataset.side).value = t.dataset.to; renderResult(); } });
@@ -292,3 +293,166 @@ Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/
   $("suggestions").onclick = e => { const c = e.target.closest(".sug");
     if (c && e.target.classList.contains("open")) { $("head").value = c.dataset.h; $("body").value = c.dataset.b; showTab("calc"); renderResult(); scrollTo(0, 0); } };
 });
+
+
+/* ---------- Najlepszy moveset ---------- */
+const NO_MOVE = new Set(["explosion","self-destruct","dream-eater","focus-punch","last-resort","fake-out","first-impression","future-sight","doom-desire","false-swipe","hidden-power","struggle","snore","belch","uproar"]);
+const PEN = {};
+["overheat","draco-meteor","leaf-storm","psycho-boost","close-combat","superpower","hammer-arm","v-create"].forEach(m => PEN[m] = 0.8);
+["hyper-beam","giga-impact","blast-burn","frenzy-plant","hydro-cannon","rock-wrecker","roar-of-time"].forEach(m => PEN[m] = 0.55);
+["solar-beam","sky-attack","skull-bash","razor-wind","fly","dig","bounce","dive","shadow-force","sky-drop","freeze-shock","ice-burn"].forEach(m => PEN[m] = 0.6);
+["outrage","petal-dance","thrash"].forEach(m => PEN[m] = 0.7);
+const SETUP = { physical: ["swords-dance","dragon-dance","bulk-up","hone-claws","shift-gear","agility","rock-polish"],
+  special: ["nasty-plot","calm-mind","quiver-dance","tail-glow","agility","rock-polish"] };
+const RECOVER = ["recover","roost","softboiled","slack-off","milk-drink","synthesis","moonlight","morning-sun","wish","rest"];
+const SUPPORT = ["substitute","protect","toxic","will-o-wisp","thunder-wave","stealth-rock","reflect","light-screen"];
+const AB_PREF = { "huge-power": 10, "pure-power": 10, "speed-boost": 8, "adaptability": 7, "technician": 6, "sheer-force": 6, "guts": 6,
+  "multiscale": 7, "intimidate": 5, "levitate": 5, "magic-guard": 5, "iron-fist": 4, "sniper": 4, "tinted-lens": 5, "thick-fat": 4, "flash-fire": 3,
+  "water-absorb": 3, "volt-absorb": 3, "sap-sipper": 3, "poison-heal": 6, "regenerator": 6, "natural-cure": 3, "mold-breaker": 4, "moxie": 6,
+  "analytic": 3, "hustle": 1, "compound-eyes": 3, "swift-swim": 3, "chlorophyll": 3, "sand-rush": 3, "unburden": 3, "download": 4, "prankster": 5, "serene-grace": 4,
+  "marvel-scale": 3, "toxic-boost": 3, "flare-boost": 3, "reckless": 4, "rock-head": 3, "no-guard": 4, "skill-link": 5, "mummy": 2, "storm-drain": 3, "lightning-rod": 3 };
+function moveEff(m, f, cls) {
+  if (!m || m.p <= 0 || !m.a || NO_MOVE.has(m.n) || (cls && m.c !== cls)) return 0;
+  return m.p * Math.min(m.a, 100) / 100 * (f.types.includes(m.t) ? 1.5 : 1) * (PEN[m.n] ?? 1);
+}
+function bestMoveset(f, pref) {
+  const all = fusedMoves(f).map(e => ({ e, m: MOVES[e.id] })).filter(x => x.m);
+  const cls = pref === "auto" ? (f.atk >= f.spa ? "physical" : "special") : pref;
+  const stat = cls === "physical" ? f.atk : f.spa;
+  const cand = all.map(x => ({ ...x, s: moveEff(x.m, f, cls) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+  const picks = [], used = new Set(), covered = new Set();
+  const add = (x, why) => { picks.push({ ...x, why }); used.add(x.m.n); if (x.s) TYPES.forEach(d => { if ((CHART[x.m.t]?.[d] ?? 1) > 1) covered.add(d); }); };
+  f.types.forEach(t => { const x = cand.find(c => c.m.t === t && !used.has(c.m.n)); if (x && picks.length < 2) add(x, `STAB ${t}`); });
+  if (!picks.length && cand.length) add(cand[0], "najmocniejszy atak");
+  if (picks.length < 2) { const x = cand.find(c => !used.has(c.m.n)); if (x) add(x, "dodatkowy atak"); }
+  const cov = () => { let best = null, bs = 0;
+    cand.forEach(c => { if (used.has(c.m.n) || c.s < 45) return;
+      const nw = TYPES.filter(d => !covered.has(d) && (CHART[c.m.t]?.[d] ?? 1) > 1);
+      const sc = nw.length * 12 + c.s * 0.4; if (nw.length && sc > bs) { bs = sc; best = { c, nw }; } });
+    return best; };
+  const c1 = cov(); if (c1) add(c1.c, `pokrycie: ${c1.nw.join(", ")}`);
+  const have = n => all.find(x => x.m.n === n);
+  const bulky = f.hp + f.def + f.spd;
+  let util = null;
+  const setup = SETUP[cls].map(have).find(Boolean), rec = RECOVER.map(have).find(Boolean), sup = SUPPORT.map(have).find(Boolean);
+  if (stat < 100 && bulky >= 260 && rec) util = [rec, "regeneracja"];
+  else if (setup && stat >= 85 && !used.has(setup.m.n)) util = [setup, "podbicie statystyk"];
+  else if (rec && bulky >= 250) util = [rec, "regeneracja"];
+  else if (sup) util = [sup, "wsparcie"];
+  if (util && picks.length < 4) add({ ...util[0], s: 0 }, util[1]);
+  while (picks.length < 4) { const c = cov(); if (c) { add(c.c, `pokrycie: ${c.nw.join(", ")}`); continue; }
+    const x = cand.find(c => !used.has(c.m.n)); if (!x) break; add(x, "dodatkowy atak"); }
+  if (picks.length === 4 && util && picks[3].why !== util[1] && false) {}
+  const ab = abilityPick(f);
+  const speedy = f.spe >= 90;
+  const nature = cls === "physical" ? (speedy ? "Jolly (+Spe −SpA)" : "Adamant (+Atk −SpA)") : (speedy ? "Timid (+Spe −Atk)" : "Modest (+SpA −Atk)");
+  const evs = stat < 100 && bulky >= 260 ? `252 HP / 252 ${cls === "physical" ? "Def" : "SpD"} / 4 ${cls === "physical" ? "Atk" : "SpA"}` : `252 ${cls === "physical" ? "Atk" : "SpA"} / 252 ${speedy ? "Spe" : "HP"} / 4 HP`;
+  return { picks, cls, ab, nature, evs };
+}
+function abilityPick(f) {
+  const set = new Map();
+  [f.h, f.b].forEach(p => p.abilities.forEach(([n]) => set.set(n, (AB_PREF[n] ?? 1))));
+  return [...set].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n]) => n);
+}
+function renderBest() {
+  const f = cur(), r = bestMoveset(f, $("brole").value);
+  if (!r.picks.length) { $("best").innerHTML = `<p class="hint">Ta fuzja nie ma sensownych ruchów atakujących.</p>`; return; }
+  $("best").innerHTML = `<div class="moveset">` + r.picks.map(({ m, e, why }) => `<div class="mv"><div><b>${cap(m.n)}</b> ${badge(m.t)}</div>
+    <div class="mini">${m.p ? `${m.c} · moc ${m.p} · cel. ${m.a || "—"}` : "status"} · ${"l" in e.kinds ? `Lv ${e.kinds.l}` : e.kinds.t != null ? "TM/HM" : e.kinds.u != null ? "tutor" : "egg"}</div>
+    <div class="why">${why}</div></div>`).join("") + `</div>
+    <div class="hint">Zdolność: <b>${r.ab.map(cap).join(" lub ")}</b> · Charakter: <b>${r.nature}</b> · EV: <b>${r.evs}</b> · styl: ${r.cls === "physical" ? "fizyczny" : "specjalny"}</div>`;
+}
+
+/* ---------- Partner ---------- */
+function renderSugList(list, role, el, title) {
+  const top = list.slice(0, 80).map(f => { const ms = moveScore(f, role); return { f, ms, total: f.pre + ms.score }; }).sort((a, b) => b.total - a.total).slice(0, 10);
+  $(el).innerHTML = top.length ? `<h3>${title}</h3>` + top.map(({ f, ms }, i) => `
+    <div class="card sug" data-h="${f.h.id}" data-b="${f.b.id}"><div class="rank">${i + 1}</div>
+    <div><b>${cap(f.h.name)} / ${cap(f.b.name)}</b> ${f.types.map(badge).join(" ")}
+    <div class="mini">${f.stats.map((v, k) => `${["HP","Atk","Def","SpA","SpD","Spe"][k]} ${v}`).join(" · ")}</div>
+    <div class="why">${reasons(f, ms).join(" • ")}</div></div><button class="open">Pokaż ruchy</button></div>`).join("")
+    : `<p class="hint">Brak wyników.</p>`;
+}
+function findPartners() {
+  const p = byName[$("pfav").value.trim().toLowerCase()];
+  if (!p) { $("partners").innerHTML = `<p class="hint">Nie znam takiego Pokémona — wybierz z listy podpowiedzi.</p>`; return; }
+  const role = $("role").value, minb = +$("abst").value || 0, noLeg = $("nolegend").checked, pos = $("ppos").value;
+  const list = rows.filter(f => (pos === "head" ? f.h.id === p.id : f.b.id === p.id) && f.bst >= minb &&
+    !(noLeg && (LEGENDARY.has(f.h.id) || LEGENDARY.has(f.b.id))));
+  list.forEach(f => f.pre = ROLE[role](f) + defScore(f.types) * 3);
+  list.sort((a, b) => b.pre - a.pre);
+  renderSugList(list, role, "partners", `Najlepsi partnerzy dla ${cap(p.name)} (${pos === "head" ? "jako głowa" : "jako ciało"})`);
+}
+
+/* ---------- Pojedynek ---------- */
+const lvlStat = (b, L, hp) => Math.floor((2 * b + 31) * L / 100) + (hp ? L + 10 : 5);
+function duelSide(p) {
+  const f = fuse(mons[$(p + "h").value - 1], mons[$(p + "b").value - 1]), L = Math.max(1, Math.min(100, +$(p + "l").value || 50));
+  return { f, L, st: f.stats.map((b, i) => lvlStat(b, L, i === 0)) }; // hp atk def spa spd spe
+}
+function dmg(att, def) {
+  const out = [];
+  fusedMoves(att.f).forEach(e => { const m = MOVES[e.id]; if (!m || m.p <= 0 || NO_MOVE.has(m.n)) return;
+    const A = m.c === "physical" ? att.st[1] : att.st[3], D = m.c === "physical" ? def.st[2] : def.st[4];
+    const eff = typeMult(m.t, def.f.types); if (!eff) return;
+    const base = Math.floor(Math.floor(Math.floor(2 * att.L / 5 + 2) * m.p * A / D) / 50) + 2;
+    const mod = (att.f.types.includes(m.t) ? 1.5 : 1) * eff * Math.min(m.a, 100) / 100 * (PEN[m.n] ?? 1);
+    const mx = Math.floor(base * (att.f.types.includes(m.t) ? 1.5 : 1) * eff), mn = Math.floor(mx * 0.85);
+    out.push({ m, eff, min: mn / def.st[0] * 100, max: mx / def.st[0] * 100, score: base * mod });
+  });
+  return out.sort((a, b) => b.score - a.score).slice(0, 4);
+}
+const koText = d => { if (!d.length) return "brak obrażeń"; const x = d[0], n = Math.ceil(100 / x.max), nmin = Math.ceil(100 / x.min);
+  return n === 1 ? "OHKO" : n === nmin ? `${n}HKO` : `${n}–${nmin}HKO`; };
+function renderDuel() {
+  const A = duelSide("a"), B = duelSide("b");
+  const dA = dmg(A, B), dB = dmg(B, A);
+  const row = (n, i) => `<tr><td>${n}</td><td class="${A.st[i] > B.st[i] ? "win" : ""}">${A.st[i]}</td><td class="${B.st[i] > A.st[i] ? "win" : ""}">${B.st[i]}</td></tr>`;
+  const side = (X, d, Y) => `<div><h3>${cap(X.f.h.name)} / ${cap(X.f.b.name)} → ${cap(Y.f.h.name)} / ${cap(Y.f.b.name)}</h3>` + (d.length ? d.map(x =>
+    `<div class="mv"><b>${cap(x.m.n)}</b> ${badge(x.m.t)} <span class="mini">×${x.eff}</span><div class="mini">${x.min.toFixed(0)}–${x.max.toFixed(0)}% HP</div></div>`).join("") + `<div class="why">Najlepszy ruch: ${koText(d)}</div>` : `<p class="hint">Brak ruchów zadających obrażenia.</p>`) + `</div>`;
+  const nA = dA.length ? Math.ceil(100 / dA[0].max) : 99, nB = dB.length ? Math.ceil(100 / dB[0].max) : 99;
+  const aFirst = A.st[5] > B.st[5] ? 1 : A.st[5] < B.st[5] ? -1 : 0;
+  let verdict;
+  if (nA === 99 && nB === 99) verdict = "Żadna ze stron nie zadaje obrażeń.";
+  else if (nA < nB || (nA === nB && aFirst > 0)) verdict = `Przewaga: <b>A</b> — ${nA}-turowy KO${aFirst > 0 ? " i jest szybsza" : ""} (B potrzebuje ${nB} tur).`;
+  else if (nB < nA || (nA === nB && aFirst < 0)) verdict = `Przewaga: <b>B</b> — ${nB}-turowy KO${aFirst < 0 ? " i jest szybsza" : ""} (A potrzebuje ${nA} tur).`;
+  else verdict = `Remis — obie strony potrzebują ${nA} tur i mają tę samą szybkość.`;
+  $("duelout").innerHTML = `<h2>Porównanie</h2>
+    <table class="cmp"><thead><tr><th></th><th>A: ${cap(A.f.h.name)} / ${cap(A.f.b.name)}</th><th>B: ${cap(B.f.h.name)} / ${cap(B.f.b.name)}</th></tr></thead><tbody>
+    <tr><td>Typy</td><td>${A.f.types.map(badge).join(" ")}</td><td>${B.f.types.map(badge).join(" ")}</td></tr>
+    ${STAT_NAMES.map((n, i) => row(n, i)).join("")}
+    <tr><td>BST</td><td class="${A.f.bst > B.f.bst ? "win" : ""}">${A.f.bst}</td><td class="${B.f.bst > A.f.bst ? "win" : ""}">${B.f.bst}</td></tr>
+    <tr><td>Słabości</td><td>${TYPES.filter(t => typeMult(t, A.f.types) > 1).length}</td><td>${TYPES.filter(t => typeMult(t, B.f.types) > 1).length}</td></tr>
+    </tbody></table>
+    <div class="duelmoves">${side(A, dA, B)}${side(B, dB, A)}</div><p class="verdict">${verdict}</p>`;
+}
+function findCounters() {
+  const B = duelSide("b"), minb = +$("cbst").value || 0, noLeg = $("cleg").checked, E = B.f;
+  const top = rows.filter(c => c.bst >= minb && !(noLeg && (LEGENDARY.has(c.h.id) || LEGENDARY.has(c.b.id)))).map(c => {
+    let s = c.bst / 40;
+    const inc = Math.max(...E.types.map(t => typeMult(t, c.types)));
+    s += inc === 0 ? 7 : inc < 1 ? 4 : inc > 1 ? -6 : 0;
+    const off = Math.max(...c.types.map(t => typeMult(t, E.types)));
+    s += off >= 2 ? 6 : off > 1 ? 3 : off < 1 ? -4 : 0;
+    if (c.spe > E.spe + 2) s += 3;
+    s += (c.hp + c.def + c.spd) / 60;
+    return { c, s, inc, off }; }).sort((a, b) => b.s - a.s).slice(0, 8);
+  $("counters").innerHTML = top.map(({ c, inc, off }, i) => `<div class="row"><span><b>${i + 1}. ${cap(c.h.name)} / ${cap(c.b.name)}</b> ${c.types.map(badge).join(" ")}
+    <span class="mini">BST ${c.bst} · Spe ${c.spe} · przyjmuje ×${inc} · zadaje ×${off}</span></span>
+    <button data-seta="${c.h.id}-${c.b.id}">Ustaw jako A</button></div>`).join("");
+}
+function initExtras() {
+  const opts = $("head").innerHTML;
+  ["ah", "ab", "bh", "bb"].forEach(id => $(id).innerHTML = opts);
+  $("ah").value = 445; $("ab").value = 376; $("bh").value = 6; $("bb").value = 130;
+  const fromCalc = p => { $(p + "h").value = $("head").value; $(p + "b").value = $("body").value; renderDuel(); };
+  $("afromcalc").onclick = () => fromCalc("a"); $("bfromcalc").onclick = () => fromCalc("b");
+  ["ah", "ab", "bh", "bb", "al", "bl"].forEach(id => $(id).oninput = renderDuel);
+  $("cfind").onclick = findCounters;
+  $("counters").onclick = e => { const k = e.target.dataset.seta; if (k) { const [h, b] = k.split("-"); $("ah").value = h; $("ab").value = b; renderDuel(); scrollTo(0, 0); } };
+  $("brole").onchange = renderBest;
+  $("pfind").onclick = findPartners;
+  $("partners").onclick = e => { const c = e.target.closest(".sug");
+    if (c && e.target.classList.contains("open")) { $("head").value = c.dataset.h; $("body").value = c.dataset.b; showTab("calc"); renderResult(); scrollTo(0, 0); } };
+  renderDuel();
+}

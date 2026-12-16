@@ -4,7 +4,9 @@ Statyczna strona do podglądu fuzji z Pokémon Infinite Fusion (dex #1–501): t
 
 Zakładki: **Kalkulator i ruchy** (ruchy z poziomu/TM/tutor/egg obu składników, STAB), **Asystent** (typ, ulubione Pokémony, rola, min BST → top 10 fuzji), **Drużyna i zapisane** (ulubione fuzje, drużyna 6 slotów z analizą słabości/pokrycia i podpowiedzią uzupełnienia), **Wszystkie fuzje** (tabela z filtrami).
 
-Kalkulator pokazuje też zdolności obu składników, porównanie z odwróconą fuzją i pozwala skopiować link do konkretnej fuzji (`#h=94&b=149`). Każdą część fuzji można ewoluować lub cofnąć (przyciski „▲ Ewoluuj” / „▼ Cofnij” oraz lista całej linii ewolucyjnej, także gałęzie jak Ralts → Gardevoir/Gallade) – statystyki, typy, zdolności i ruchy przeliczają się od razu.
+Kalkulator pokazuje też zdolności obu składników, porównanie z odwróconą fuzją i pozwala skopiować link do konkretnej fuzji (`#h=94&b=149`). **Najlepszy moveset** (4 ruchy: STAB, pokrycie typów, setup/regeneracja + zdolność, charakter i EV), **Pojedynek i porównanie** (porównanie dwóch fuzji, uproszczony kalkulator obrażeń z poziomami, wyszukiwarka kontr) oraz **wyszukiwarka najlepszego partnera** dla wybranego Pokémona w zakładce Asystent.
+
+Każdą część fuzji można ewoluować lub cofnąć (przyciski „▲ Ewoluuj” / „▼ Cofnij” oraz lista całej linii ewolucyjnej, także gałęzie jak Ralts → Gardevoir/Gallade) – statystyki, typy, zdolności i ruchy przeliczają się od razu.
 
 Ulubione i drużyna zapisują się w przeglądarce (localStorage).
 
