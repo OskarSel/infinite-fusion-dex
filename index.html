@@ -14,6 +14,7 @@
     <button data-tab="calc" class="on">Kalkulator i ruchy</button>
     <button data-tab="assist">Asystent</button>
     <button data-tab="team">Drużyna i zapisane</button>
+    <button data-tab="build">Personalizuj fuzję</button>
     <button data-tab="duel">Pojedynek i porównanie</button>
     <button data-tab="all">Wszystkie fuzje</button>
   </nav>
@@ -98,6 +99,47 @@
       <h2>Zapisane fuzje <small id="favcount"></small></h2>
       <div id="favs"></div>
     </section>
+    <section class="card">
+      <h2>Zapisane buildy <small id="bcount"></small></h2>
+      <div id="builds"></div>
+    </section>
+  </div>
+
+  <!-- PERSONALIZACJA -->
+  <div id="tab-build" class="tab" hidden>
+    <section class="card">
+      <h2>Personalizuj fuzję <small id="bdtitle"></small></h2>
+      <p class="hint">Ustaw poziom, charakter, zdolność, IV, EV i własne ruchy. Oceniacz po prawej podpowie, co poprawić. Stat-y liczone wzorem z gier (Gen 5).</p>
+      <div class="picker">
+        <label>Głowa <input id="bdsh" class="psearch" list="monlist" placeholder="Szukaj…" autocomplete="off"><select id="bdh"></select></label>
+        <label>Ciało <input id="bdsb" class="psearch" list="monlist" placeholder="Szukaj…" autocomplete="off"><select id="bdb"></select></label>
+        <label>Poziom <input id="bdl" type="number" min="1" max="100" value="50"></label>
+        <button id="bdfromcalc">Pobierz z kalkulatora</button>
+        <button id="bdauto">Auto-build</button>
+      </div>
+      <div class="duelgrid">
+        <div>
+          <div class="filters">
+            <label>Charakter <select id="bdnat"></select></label>
+            <label>Zdolność <select id="bdab"></select></label>
+          </div>
+          <div id="bdab-desc" class="hint"></div>
+          <table id="bdstats"><thead><tr><th>Stat</th><th>Baza</th><th>IV</th><th>EV</th><th>Wynik</th></tr></thead><tbody></tbody></table>
+          <div class="hint">EV razem: <b id="evtotal">0</b> / 510 · <button id="evreset">Zeruj EV</button> <button id="ivmax">IV 31</button></div>
+        </div>
+        <div>
+          <h3>Ruchy (edytuj)</h3>
+          <datalist id="mvlist"></datalist>
+          <div id="bdmoves"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="bdsave">💾 Zapisz build</button>
+        <button id="bdteam">+ Do drużyny</button>
+        <button id="bdupdate" hidden>✔ Zaktualizuj w drużynie</button>
+      </div>
+    </section>
+    <section class="card" id="bdrate"></section>
   </div>
 
   <!-- POJEDYNEK -->

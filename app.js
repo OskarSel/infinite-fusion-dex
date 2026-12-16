@@ -9,7 +9,7 @@ const badge = t => `<span class="type ${t}">${t}</span>`;
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem("ifd-" + k)) ?? d; } catch { return d; } },
   set: (k, v) => localStorage.setItem("ifd-" + k, JSON.stringify(v)) };
-let FAVS = [], TEAM = [], ABDESC = {};
+let FAVS = [], TEAM = [], BUILDS = [], ABDESC = {};
 const key = (h, b) => `${h}-${b}`;
 let mons = [], byName = {}, rows = [], shown = 50, MOVES = {}, LEARN = {}, CHART = {}, TYPES = [];
 
@@ -47,12 +47,12 @@ function renderEvo(side) {
 function syncSearch() {
   [["sh", "head"], ["sb", "body"]].forEach(([i, s]) => { if (document.activeElement !== $(i)) $(i).value = ""; });
 }
-function bindSearch() {
-  [["sh", "head"], ["sb", "body"]].forEach(([i, s]) => {
+function bindSearch(pairs = [["sh", "head"], ["sb", "body"]], after = renderResult) {
+  pairs.forEach(([i, s]) => {
     const pick = () => { const v = $(i).value.trim().toLowerCase().replace(/^#/, "");
       const m = byName[v] || (/^\d+$/.test(v) ? mons[+v - 1] : null) ||
         (v.length >= 3 ? mons.find(x => x.name.startsWith(v)) : null);
-      if (m) { $(s).value = m.id; renderResult(); } };
+      if (m) { $(s).value = m.id; after(); } };
     $(i).addEventListener("input", () => { const v = $(i).value.trim().toLowerCase(); if (byName[v]) pick(); });
     $(i).addEventListener("change", () => { pick(); $(i).value = ""; });
     $(i).addEventListener("keydown", e => { if (e.key === "Enter") { pick(); $(i).value = ""; $(i).blur(); } });
@@ -71,6 +71,7 @@ function renderResult() {
     <div class="actions">
       <button data-act="fav">${FAVS.includes(key(h.id, b.id)) ? "★ Zapisana" : "☆ Zapisz"}</button>
       <button data-act="team">+ Do drużyny</button>
+      <button data-act="customize">🛠 Personalizuj</button>
       <button data-act="link">🔗 Kopiuj link</button></div>`;
   location.hash = `h=${h.id}&b=${b.id}`;
   renderBest();
@@ -202,7 +203,8 @@ function suggest() {
 }
 
 /* ---------- Drużyna i zapisane ---------- */
-const fromKey = k => { const [h, b] = k.split("-").map(Number); return fuse(mons[h - 1], mons[b - 1]); };
+const entryKey = e => typeof e === "string" ? e : `${e.h}-${e.b}`;
+const fromKey = k => { const [h, b] = entryKey(k).split("-").map(Number); return fuse(mons[h - 1], mons[b - 1]); };
 const fname = f => `${cap(f.h.name)} / ${cap(f.b.name)}`;
 function renderFavs() {
   $("favcount").textContent = `(${FAVS.length})`;
@@ -214,8 +216,11 @@ function renderFavs() {
 function renderTeam() {
   $("tsize").textContent = `(${TEAM.length}/6)`;
   const fs = TEAM.map(fromKey);
-  $("team").innerHTML = fs.map((f, i) => `<div class="slot"><b>${fname(f)}</b><div>${f.types.map(badge).join(" ")}</div>
-    <div class="mini">BST ${f.bst}</div><button data-act="openteam" data-k="${TEAM[i]}">Otwórz</button> <button data-act="rmteam" data-i="${i}">✕</button></div>`).join("")
+  $("team").innerHTML = fs.map((f, i) => { const e = TEAM[i], custom = typeof e !== "string";
+    return `<div class="slot"><b>${fname(f)}</b><div>${f.types.map(badge).join(" ")}</div>
+    <div class="mini">BST ${f.bst}${custom ? ` · Lv ${e.lvl} · ${e.nature}` : ""}</div>
+    ${custom ? `<div class="mini">${e.moves.filter(Boolean).map(id => cap(MOVES[id]?.n || "?")).join(", ") || "brak ruchów"}</div><div class="mini">Ocena: <b>${rateBuild(e).grade}</b> (${rateBuild(e).total})</div>` : ""}
+    <div><button data-act="editteam" data-i="${i}">${custom ? "Edytuj" : "Personalizuj"}</button> <button data-act="openteam" data-i="${i}">Otwórz</button> <button data-act="rmteam" data-i="${i}">✕</button></div></div>`; }).join("")
     || `<p class="hint">Drużyna jest pusta.</p>`;
   if (!fs.length) { $("tanalysis").innerHTML = ""; return; }
   const rowsT = TYPES.map(a => { let w = 0, r = 0; fs.forEach(f => { const m = typeMult(a, f.types); if (m > 1) w++; else if (m < 1) r++; });
@@ -236,7 +241,7 @@ function suggestTeam() {
   const weak = TYPES.map(a => ({ a, n: fs.filter(f => typeMult(a, f.types) > 1).length })).filter(x => x.n);
   const have = new Set(fs.flatMap(f => f.types));
   const unc = TYPES.filter(d => !fs.length || ![...have].some(t => (CHART[t]?.[d] ?? 1) > 1));
-  const used = new Set(TEAM.flatMap(k => k.split("-")));
+  const used = new Set(TEAM.flatMap(k => entryKey(k).split("-")));
   const scored = rows.filter(f => f.bst >= 480 && !LEGENDARY.has(f.h.id) && !LEGENDARY.has(f.b.id)).map(f => {
     let s = f.bst / 40;
     weak.forEach(({ a, n }) => { const m = typeMult(a, f.types); s += (m === 0 ? 3 : m < 1 ? 2 : m > 1 ? -2 : 0) * n; });
@@ -268,7 +273,7 @@ function showTab(t) {
 }
 Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/${n}.json`).then(r => r.json())))
 .then(([data, mv, chart, abd]) => {
-  mons = data; ABDESC = abd; FAVS = store.get('favs', []); TEAM = store.get('team', []); MOVES = mv.moves; LEARN = mv.learn; CHART = chart; TYPES = Object.keys(chart);
+  mons = data; ABDESC = abd; FAVS = store.get('favs', []); TEAM = store.get('team', []); BUILDS = store.get('builds', []); MOVES = mv.moves; LEARN = mv.learn; CHART = chart; TYPES = Object.keys(chart);
   mons.forEach(m => { byName[m.name] = m; if (m.from) (KIDS[m.from] ||= []).push(m); });
   const opts = mons.map(m => `<option value="${m.id}">#${m.id} ${cap(m.name)}</option>`).join("");
   $("head").innerHTML = $("body").innerHTML = opts;
@@ -277,7 +282,7 @@ Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/
   const m = location.hash.match(/h=(\d+)&b=(\d+)/);
   $("head").value = m && +m[1] <= mons.length ? m[1] : 25; $("body").value = m && +m[2] <= mons.length ? m[2] : 6;
   for (const h of mons) for (const b of mons) if (h !== b) rows.push(fuse(h, b));
-  bindSearch(); renderResult(); buildTable(); renderTeam(); renderFavs(); initExtras();
+  bindSearch(); renderResult(); buildTable(); renderTeam(); renderFavs(); renderBuilds(); initExtras(); initBuilder();
   $("head").onchange = $("body").onchange = renderResult;
   document.querySelector(".picker").addEventListener("click", e => { const t = e.target.closest("[data-to]");
     if (t) { $(t.dataset.side).value = t.dataset.to; renderResult(); } });
@@ -296,12 +301,17 @@ Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/
     const k = key($("head").value, $("body").value);
     if (act === "fav") { FAVS = FAVS.includes(k) ? FAVS.filter(x => x !== k) : [...FAVS, k]; store.set("favs", FAVS); renderFavs(); renderResult(); }
     if (act === "team") { if (TEAM.length >= 6) return alert("Drużyna ma już 6 fuzji."); TEAM.push(k); store.set("team", TEAM); renderTeam(); e.target.textContent = "✓ Dodano"; }
+    if (act === "customize") { loadBuild(autoBuild(cur()), -1); return; }
     if (act === "link") { navigator.clipboard?.writeText(location.href); e.target.textContent = "✓ Skopiowano"; } };
   $("tab-team").onclick = e => { const d = e.target.dataset, k = d.k;
     if (d.act === "rmteam") { TEAM.splice(+d.i, 1); store.set("team", TEAM); renderTeam(); }
     if (d.act === "rmfav") { FAVS = FAVS.filter(x => x !== k); store.set("favs", FAVS); renderFavs(); renderResult(); }
     if (d.act === "tofavteam") { if (TEAM.length >= 6) return alert("Drużyna ma już 6 fuzji."); TEAM.push(k); store.set("team", TEAM); renderTeam(); }
-    if (d.act === "open" || d.act === "openteam") { const [h, b] = k.split("-"); $("head").value = h; $("body").value = b; showTab("calc"); renderResult(); scrollTo(0, 0); }
+    if (d.act === "open" || d.act === "openteam") { const [h, b] = (d.act === "openteam" ? entryKey(TEAM[+d.i]) : k).split("-"); $("head").value = h; $("body").value = b; showTab("calc"); renderResult(); scrollTo(0, 0); }
+    if (d.act === "editteam") loadBuild(TEAM[+d.i], +d.i);
+    if (d.act === "openbuild") loadBuild(BUILDS[+d.i], -1);
+    if (d.act === "buildteam") { if (TEAM.length >= 6) return alert("Drużyna ma już 6 fuzji."); TEAM.push(JSON.parse(JSON.stringify(BUILDS[+d.i]))); store.set("team", TEAM); renderTeam(); }
+    if (d.act === "rmbuild") { BUILDS.splice(+d.i, 1); store.set("builds", BUILDS); renderBuilds(); }
     if (d.act === "addsug") { TEAM.push(k); store.set("team", TEAM); renderTeam(); } };
   $("tsuggest").onclick = suggestTeam;
   $("suggestions").onclick = e => { const c = e.target.closest(".sug");
@@ -469,4 +479,169 @@ function initExtras() {
   $("partners").onclick = e => { const c = e.target.closest(".sug");
     if (c && e.target.classList.contains("open")) { $("head").value = c.dataset.h; $("body").value = c.dataset.b; showTab("calc"); renderResult(); scrollTo(0, 0); } };
   renderDuel();
+}
+
+
+/* ---------- Personalizacja fuzji ---------- */
+const NATURES = { Hardy: [0, 0], Lonely: [1, 2], Brave: [1, 5], Adamant: [1, 3], Naughty: [1, 4], Bold: [2, 1], Docile: [0, 0], Relaxed: [2, 5], Impish: [2, 3], Lax: [2, 4],
+  Timid: [5, 1], Hasty: [5, 2], Serious: [0, 0], Jolly: [5, 3], Naive: [5, 4], Modest: [3, 1], Mild: [3, 2], Quiet: [3, 5], Bashful: [0, 0], Rash: [3, 4],
+  Calm: [4, 1], Gentle: [4, 2], Sassy: [4, 5], Careful: [4, 3], Quirky: [0, 0] };
+const SN = ["HP", "Atak", "Obrona", "Sp. Atak", "Sp. Obrona", "Szybkość"];
+const natLabel = n => { const [u, d] = NATURES[n]; return u ? `${n} (+${SN[u]} −${SN[d]})` : `${n} (neutralny)`; };
+let BD = null, bdEdit = -1;
+const finalStats = bd => { const f = fuse(mons[bd.h - 1], mons[bd.b - 1]), [u, d] = NATURES[bd.nature];
+  return f.stats.map((B, i) => { const core = Math.floor((2 * B + bd.ivs[i] + Math.floor(bd.evs[i] / 4)) * bd.lvl / 100);
+    return i === 0 ? core + bd.lvl + 10 : Math.floor((core + 5) * (i === u ? 1.1 : i === d ? 0.9 : 1)); }); };
+function autoBuild(f) {
+  const r = bestMoveset(f, "auto"), phys = r.cls === "physical", fast = f.spe >= 90;
+  const bulky = f.hp + f.def + f.spd, mainBase = phys ? f.atk : f.spa, tank = mainBase < 100 && bulky >= 260;
+  const mi = phys ? 1 : 3, evs = [0, 0, 0, 0, 0, 0];
+  let nature;
+  if (tank) { evs[0] = 252; evs[phys ? 2 : 4] = 252; evs[mi] = 4; nature = phys ? "Bold" : "Calm"; }
+  else { evs[mi] = 252; if (fast) { evs[5] = 252; evs[0] = 4; } else { evs[0] = 252; evs[2] = 4; }
+    nature = phys ? (fast ? "Jolly" : "Adamant") : (fast ? "Timid" : "Modest"); }
+  return { h: f.h.id, b: f.b.id, lvl: 50, nature, ability: r.ab[0] || f.h.abilities[0]?.[0] || "", ivs: [31, 31, 31, 31, 31, 31], evs,
+    moves: [...r.picks.map(p => p.m && p.e.id), 0, 0, 0, 0].slice(0, 4) };
+}
+function loadBuild(bd, idx) {
+  BD = JSON.parse(JSON.stringify(bd)); bdEdit = idx;
+  if (typeof bd === "string") { const [h, b] = bd.split("-").map(Number); BD = autoBuild(fuse(mons[h - 1], mons[b - 1])); }
+  $("bdh").value = BD.h; $("bdb").value = BD.b; $("bdl").value = BD.lvl;
+  refreshBuilder(true); showTab("build"); scrollTo(0, 0);
+}
+function bdFusion() { return fuse(mons[BD.h - 1], mons[BD.b - 1]); }
+function refreshBuilder(full) {
+  const f = bdFusion();
+  $("bdtitle").textContent = `— ${fname(f)}`;
+  $("bdupdate").hidden = bdEdit < 0;
+  if (full) {
+    const fm = fusedMoves(f).map(e => ({ ...e, m: MOVES[e.id] })).filter(e => e.m).sort((a, b) => a.m.n.localeCompare(b.m.n));
+    $("mvlist").innerHTML = fm.map(e => `<option value="${cap(e.m.n)}">`).join("");
+    const abs = [...new Set([...f.h.abilities, ...f.b.abilities].map(x => x[0]))];
+    if (!abs.includes(BD.ability)) BD.ability = abs[0] || "";
+    $("bdab").innerHTML = abs.map(n => `<option value="${n}">${cap(n)}</option>`).join("");
+    $("bdab").value = BD.ability;
+    $("bdnat").value = BD.nature;
+    const valid = new Set(fm.map(e => e.id));
+    BD.moves = BD.moves.map(id => valid.has(id) ? id : 0);
+    $("bdmoves").innerHTML = [0, 1, 2, 3].map(i => `<div class="mslot"><div class="filters"><input class="mvin" data-i="${i}" list="mvlist" placeholder="Ruch ${i + 1} — szukaj…" value="${BD.moves[i] ? cap(MOVES[BD.moves[i]].n) : ""}" autocomplete="off"><button data-clr="${i}">✕</button></div><div class="mcard" id="mcard${i}"></div></div>`).join("");
+    $("bdstats").querySelector("tbody").innerHTML = SN.map((n, i) => `<tr><td>${n}</td><td id="bb${i}"></td>
+      <td><input class="num iv" data-i="${i}" type="number" min="0" max="31" value="${BD.ivs[i]}"></td>
+      <td><input class="num ev" data-i="${i}" type="number" min="0" max="252" step="4" value="${BD.evs[i]}"></td><td><b id="bf${i}"></b></td></tr>`).join("");
+  }
+  const fin = finalStats(BD);
+  f.stats.forEach((v, i) => { $("bb" + i).textContent = v; $("bf" + i).textContent = fin[i]; });
+  const tot = BD.evs.reduce((s, v) => s + v, 0);
+  $("evtotal").textContent = tot; $("evtotal").className = tot > 510 ? "down" : "";
+  $("bdab-desc").textContent = BD.ability ? `${cap(BD.ability)}: ${ABDESC[BD.ability] || ""}` : "";
+  for (let i = 0; i < 4; i++) {
+    const id = BD.moves[i], m = MOVES[id], e = fusedMoves(f).find(x => x.id === id);
+    $("mcard" + i).innerHTML = m ? `${badge(m.t)} <span class="mini">${m.c} · moc ${m.p || "—"} · cel. ${m.a || "—"} · PP ${m.pp}${f.types.includes(m.t) && m.p ? " · ★ STAB" : ""} · ${e && "l" in e.kinds ? "Lv " + e.kinds.l : e && e.kinds.t != null ? "TM/HM" : e && e.kinds.u != null ? "tutor" : "egg"}</span>` : `<span class="mini">pusty slot</span>`;
+  }
+  renderRating();
+}
+/* Oceniacz */
+function rateBuild(bd) {
+  const f = fuse(mons[bd.h - 1], mons[bd.b - 1]), fin = finalStats(bd), tips = [], cat = {};
+  const phys = f.atk >= f.spa, mi = phys ? 1 : 3, bulky = f.hp + f.def + f.spd, tank = Math.max(f.atk, f.spa) < 100 && bulky >= 260;
+  // 1 bazowe staty (25)
+  cat["Statystyki bazowe"] = [Math.max(0, Math.min(1, (f.bst - 300) / 380)) * 25, 25];
+  if (f.bst < 480) tips.push("BST poniżej 480 — rozważ mocniejszych składników lub ewolucje.");
+  // 2 typ i obrona (15)
+  const ds = defScore(f.types), weak = TYPES.filter(t => typeMult(t, f.types) > 1).length;
+  cat["Typ i obrona"] = [Math.max(0, Math.min(1, (ds + 20) / 35)) * 15, 15];
+  if (weak >= 6) tips.push(`Fuzja ma aż ${weak} słabości typów — pilnuj drużyny pod kątem obrony.`);
+  // 3 moveset (30)
+  const mv = bd.moves.map(id => MOVES[id]).filter(Boolean), dm = mv.filter(m => m.p > 0);
+  let s3 = 0;
+  s3 += dm.length >= 3 ? 10 : dm.length === 2 ? 7 : dm.length === 1 ? 3 : 0;
+  const stab = dm.filter(m => f.types.includes(m.t)).length;
+  s3 += stab >= 2 ? 6 : stab === 1 ? 4 : 0;
+  const mainCls = phys ? "physical" : "special", inCls = dm.filter(m => m.c === mainCls).length;
+  s3 += dm.length ? 6 * inCls / dm.length : 0;
+  const hit = new Set(); dm.forEach(m => TYPES.forEach(d => { if ((CHART[m.t]?.[d] ?? 1) > 1) hit.add(d); }));
+  s3 += Math.min(8, hit.size * 8 / 9);
+  const empty = 4 - mv.length; s3 = Math.max(0, s3 - empty * 3);
+  cat["Moveset"] = [Math.min(30, s3), 30];
+  if (empty) tips.push(`Masz ${empty} pusty(e) slot(y) ruchów.`);
+  if (dm.length < 2) tips.push("Potrzeba co najmniej 2 ruchów atakujących.");
+  if (!stab && dm.length) tips.push("Brak ruchu STAB — dodaj atak typu fuzji.");
+  if (dm.length && inCls < dm.length * 0.6) tips.push(`Większość ruchów nie pasuje do głównej statystyki (${phys ? "Atak" : "Sp. Atak"}).`);
+  if (hit.size < 6 && dm.length >= 2) tips.push(`Pokrycie typów jest wąskie (${hit.size} typów) — dodaj ruch innego typu.`);
+  if (!mv.some(m => m.p === 0) && tank) tips.push("Wytrzymała fuzja zyska na ruchu regenerującym lub wsparciu.");
+  // 4 EV/IV/charakter (20)
+  const tot = bd.evs.reduce((s, v) => s + v, 0), rel = tank ? [0, phys ? 2 : 4] : [mi, f.spe >= 80 ? 5 : 0];
+  let s4 = Math.min(6, tot / 510 * 6);
+  const inRel = rel.reduce((s, i) => s + bd.evs[i], 0), relFrac = tot ? inRel / Math.min(tot, 504) : 0;
+  s4 += Math.min(1, relFrac) * 6;
+  const [u, d] = NATURES[bd.nature];
+  const goodUp = u && (u === mi || (u === 5 && f.spe >= 80) || (tank && (u === 2 || u === 4))), goodDown = d && d === (phys ? 3 : 1);
+  s4 += u ? (goodUp ? 3 : 0) + (goodDown ? 2 : (d === (phys ? 1 : 3) ? -2 : 0)) : 2;
+  if (d === 5 && f.spe >= 80 && !tank) s4 -= 2;
+  s4 += (bd.ivs.reduce((s, v) => s + v, 0) / 186) * 3;
+  cat["EV / IV / charakter"] = [Math.max(0, Math.min(20, s4)), 20];
+  if (tot > 510) tips.push("Przekroczony limit 510 EV.");
+  else if (tot < 480) tips.push(`Wykorzystano tylko ${tot} z 510 EV.`);
+  if (relFrac < 0.6 && tot) tips.push("Za mało EV w kluczowych statystykach (" + rel.map(i => SN[i]).join(" i ") + ").");
+  if (u && !goodUp) tips.push(`Charakter podbija ${SN[u]}, które nie jest kluczowe dla tej fuzji.`);
+  if (d && !goodDown && d === (phys ? 1 : 3)) tips.push(`Charakter obniża ${SN[d]}, a to Twoja główna statystyka ataku!`);
+  if (d === 5 && f.spe >= 80 && !tank) tips.push("Charakter obniża Szybkość, a ta fuzja jest szybka.");
+  if (bd.ivs.some(v => v < 25)) tips.push("Część IV jest niska — 31 IV to standard.");
+  // 5 zdolność (10)
+  const ap = AB_PREF[bd.ability] ?? 1;
+  cat["Zdolność"] = [Math.min(10, 3 + ap * 0.7), 10];
+  const best = abilityPick(f)[0];
+  if (best && best !== bd.ability && (AB_PREF[best] ?? 1) > ap + 1) tips.push(`Rozważ zdolność ${cap(best)}.`);
+  const total = Math.round(Object.values(cat).reduce((s, [v]) => s + v, 0));
+  const grade = total >= 90 ? "S" : total >= 80 ? "A" : total >= 70 ? "B" : total >= 55 ? "C" : total >= 40 ? "D" : "F";
+  if (!tips.length) tips.push("Świetny build — nie widzę oczywistych błędów.");
+  return { total, grade, cat, tips, fin };
+}
+function renderRating() {
+  const r = rateBuild(BD);
+  $("bdrate").innerHTML = `<h2>Ocena fuzji</h2>
+    <div class="gradebox"><div class="grade g${r.grade}">${r.grade}</div><div><b>${r.total}</b> / 100<div class="hint">Heurystyczna ocena buildu — nie zastępuje testów w grze.</div></div></div>
+    ${Object.entries(r.cat).map(([n, [v, mx]]) => `<div class="stat"><span>${n}</span><div class="bar"><i style="width:${v / mx * 100}%"></i></div><b>${v.toFixed(1)}/${mx}</b></div>`).join("")}
+    <h3>Wskazówki</h3><ul class="tips">${r.tips.map(t => `<li>${t}</li>`).join("")}</ul>`;
+}
+function bdFromInputs() { BD.lvl = Math.max(1, Math.min(100, +$("bdl").value || 50)); }
+function initBuilder() {
+  const opts = $("head").innerHTML; $("bdh").innerHTML = $("bdb").innerHTML = opts;
+  $("bdnat").innerHTML = Object.keys(NATURES).map(n => `<option value="${n}">${natLabel(n)}</option>`).join("");
+  loadBuild(autoBuild(fuse(mons[24], mons[5])), -1); showTab("calc");
+  bindSearch([["bdsh", "bdh"], ["bdsb", "bdb"]], () => bdChangeFusion());
+  const bdChangeFusion = () => { BD.h = +$("bdh").value; BD.b = +$("bdb").value; refreshBuilder(true); };
+  $("bdh").onchange = $("bdb").onchange = bdChangeFusion;
+  $("bdl").oninput = () => { bdFromInputs(); refreshBuilder(false); };
+  $("bdnat").onchange = () => { BD.nature = $("bdnat").value; refreshBuilder(false); };
+  $("bdab").onchange = () => { BD.ability = $("bdab").value; refreshBuilder(false); };
+  $("bdfromcalc").onclick = () => { BD.h = +$("head").value; BD.b = +$("body").value; $("bdh").value = BD.h; $("bdb").value = BD.b; refreshBuilder(true); };
+  $("bdauto").onclick = () => { const l = BD.lvl; BD = autoBuild(bdFusion()); BD.lvl = l; $("bdl").value = l; $("bdnat").value = BD.nature; refreshBuilder(true); };
+  $("bdstats").addEventListener("input", e => { const i = +e.target.dataset.i; if (isNaN(i)) return;
+    if (e.target.classList.contains("iv")) BD.ivs[i] = Math.max(0, Math.min(31, +e.target.value || 0));
+    if (e.target.classList.contains("ev")) { let v = Math.max(0, Math.min(252, +e.target.value || 0));
+      const others = BD.evs.reduce((s, x, k) => s + (k === i ? 0 : x), 0); v = Math.min(v, Math.max(0, 510 - others)); BD.evs[i] = v;
+      if (+e.target.value !== v) e.target.value = v; }
+    refreshBuilder(false); });
+  $("evreset").onclick = () => { BD.evs = [0, 0, 0, 0, 0, 0]; refreshBuilder(true); };
+  $("ivmax").onclick = () => { BD.ivs = [31, 31, 31, 31, 31, 31]; refreshBuilder(true); };
+  const moveByName = v => { const k = v.trim().toLowerCase(); const f = bdFusion();
+    const e = fusedMoves(f).find(x => MOVES[x.id] && cap(MOVES[x.id].n).toLowerCase() === k); return e ? e.id : 0; };
+  $("bdmoves").addEventListener("input", e => { if (!e.target.classList.contains("mvin")) return;
+    const id = moveByName(e.target.value); if (id) { BD.moves[+e.target.dataset.i] = id; refreshBuilder(false); } });
+  $("bdmoves").addEventListener("change", e => { if (!e.target.classList.contains("mvin")) return;
+    const i = +e.target.dataset.i, id = moveByName(e.target.value); BD.moves[i] = id; if (!id) e.target.value = ""; refreshBuilder(false); });
+  $("bdmoves").addEventListener("click", e => { const i = e.target.dataset.clr; if (i === undefined) return;
+    BD.moves[+i] = 0; document.querySelector(`.mvin[data-i="${i}"]`).value = ""; refreshBuilder(false); });
+  $("bdsave").onclick = () => { BUILDS.push(JSON.parse(JSON.stringify(BD))); store.set("builds", BUILDS); renderBuilds(); $("bdsave").textContent = "✓ Zapisano"; setTimeout(() => $("bdsave").textContent = "💾 Zapisz build", 1500); };
+  $("bdteam").onclick = () => { if (TEAM.length >= 6) return alert("Drużyna ma już 6 fuzji."); TEAM.push(JSON.parse(JSON.stringify(BD))); store.set("team", TEAM); renderTeam(); $("bdteam").textContent = "✓ Dodano"; setTimeout(() => $("bdteam").textContent = "+ Do drużyny", 1500); };
+  $("bdupdate").onclick = () => { if (bdEdit >= 0) { TEAM[bdEdit] = JSON.parse(JSON.stringify(BD)); store.set("team", TEAM); renderTeam(); $("bdupdate").textContent = "✓ Zaktualizowano"; setTimeout(() => $("bdupdate").textContent = "✔ Zaktualizuj w drużynie", 1500); } };
+}
+function renderBuilds() {
+  $("bcount").textContent = `(${BUILDS.length})`;
+  $("builds").innerHTML = BUILDS.length ? BUILDS.map((bd, i) => { const f = fuse(mons[bd.h - 1], mons[bd.b - 1]), r = rateBuild(bd);
+    return `<div class="row"><span><b>${fname(f)}</b> ${f.types.map(badge).join(" ")} <span class="mini">Lv ${bd.lvl} · ${bd.nature} · ${cap(bd.ability || "—")} · ocena ${r.grade} (${r.total})</span>
+      <div class="mini">${bd.moves.filter(Boolean).map(id => cap(MOVES[id]?.n || "?")).join(", ")}</div></span>
+      <span><button data-act="openbuild" data-i="${i}">Edytuj</button> <button data-act="buildteam" data-i="${i}">+ Drużyna</button> <button data-act="rmbuild" data-i="${i}">✕</button></span></div>`; }).join("")
+    : `<p class="hint">Brak zapisanych buildów — użyj „Zapisz build” w zakładce Personalizuj.</p>`;
 }
