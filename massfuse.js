@@ -62,7 +62,7 @@ function mfGoalScore(e, goal) {
     case "speed": return 0.7 * mfNorm(f.spe, 40, 140) + 0.3 * mfNorm(e.main, 60, 170);
     case "ability": { const ab = e.build.ability, imm = IMMUNE_AB[ab];
       const syn = imm && typeMult(imm, f.types) > 1 ? 100 : 0;
-      return mfClamp(0.7 * (AB_PREF[ab] ?? 1) * 10 + 0.3 * syn); }
+      return mfClamp(0.7 * abilityValue(f, ab) * 10 + 0.3 * syn); }
     case "pvp": return 0.3 * e.r.total + 0.2 * mfNorm(f.bst, 350, 700) + 0.2 * mfNorm(f.spe, 40, 140) + 0.15 * mfNorm(e.bulk, 200, 430) + 0.15 * mfNorm(e.defS, -20, 15);
     case "story": return 0.3 * mfNorm(f.bst, 300, 600) + 0.25 * mfNorm(e.bulk, 200, 430) + 0.25 * mfNorm(e.early, 30, 110) + 0.2 * mfNorm(e.hit.size, 2, 10);
     case "coverage": return 0.6 * mfNorm(e.hit.size, 2, 12) + 0.4 * mfNorm(e.stabHit.size, 0, 8);
@@ -284,7 +284,7 @@ function mfPros(ev) {
   if (ev.bulk >= 300) pros.push(`wytrzymała (HP/Def/SpD = ${ev.bulk})`); else if (ev.bulk < 230) cons.push("krucha");
   if (ev.weakN <= 3) pros.push(`tylko ${ev.weakN} słabości typów`); else if (ev.weakN >= 6) cons.push(`${ev.weakN} słabości typów`);
   if (ev.hit.size >= 10) pros.push(`dobre pokrycie (${ev.hit.size} typów super-skutecznie)`); else if (ev.hit.size < 6) cons.push(`wąskie pokrycie (${ev.hit.size} typów)`);
-  if ((AB_PREF[ev.build.ability] ?? 1) >= 6) pros.push(`silna zdolność ${abName(ev.build.ability)}`);
+  if (abilityValue(f, ev.build.ability) >= 6) pros.push(`silna zdolność ${abName(ev.build.ability)}`);
   ev.r.tips.filter(t => !t.startsWith("Świetny")).slice(0, 2).forEach(t => cons.push(t));
   return { pros: pros.slice(0, 4), cons: [...new Set(cons)].slice(0, 4) };
 }

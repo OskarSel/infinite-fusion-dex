@@ -341,10 +341,25 @@ const RECOVER = ["recover","roost","softboiled","slack-off","milk-drink","synthe
 const SUPPORT = ["substitute","protect","toxic","will-o-wisp","thunder-wave","stealth-rock","reflect","light-screen"];
 const AB_PREF_RAW = { "huge-power": 10, "pure-power": 10, "speed-boost": 8, "adaptability": 7, "technician": 6, "sheer-force": 6, "guts": 6,
   "multiscale": 7, "intimidate": 5, "levitate": 5, "magic-guard": 5, "iron-fist": 4, "sniper": 4, "tinted-lens": 5, "thick-fat": 4, "flash-fire": 3,
-  "water-absorb": 3, "volt-absorb": 3, "sap-sipper": 3, "poison-heal": 6, "regenerator": 6, "natural-cure": 3, "mold-breaker": 4, "moxie": 6,
+  "water-absorb": 3, "volt-absorb": 3, "sap-sipper": 3, "poison-heal": 6, "regenerator": 6, "natural-cure": 3, "mold-breaker": 4, "solid-rock": 5, "filter": 5, "sturdy": 4, "unaware": 4, "magic-bounce": 6, "contrary": 4, "defiant": 3, "competitive": 3, "rough-skin": 3, "iron-barbs": 3, "static": 2,
+  "flame-body": 2, "effect-spore": 2, "poison-point": 2, "sand-stream": 4, "drought": 4, "drizzle": 4, "snow-warning": 4, "trace": 3, "blaze": 2, "overgrow": 2, "torrent": 2, "swarm": 2,
+  "sand-veil": 0.5, "snow-cloak": 0.5, "cute-charm": 0.5, "limber": 0.5, "run-away": 0, "pickup": 0, "illuminate": 0, "keen-eye": 0.5, "stench": 0.5, "slow-start": -3, "truant": -6, "defeatist": -3, "klutz": -2, "stall": -1, "normalize": -1, "moxie": 6,
   "analytic": 3, "hustle": 1, "compound-eyes": 3, "swift-swim": 3, "chlorophyll": 3, "sand-rush": 3, "unburden": 3, "download": 4, "prankster": 5, "serene-grace": 4,
   "marvel-scale": 3, "toxic-boost": 3, "flare-boost": 3, "reckless": 4, "rock-head": 3, "no-guard": 4, "skill-link": 5, "mummy": 2, "storm-drain": 3, "lightning-rod": 3 };
 const AB_PREF = Object.fromEntries(Object.entries(AB_PREF_RAW).map(([k, v]) => [k.replace(/-/g, ""), v]));
+// Context-aware ability value: generic preference adjusted by the fusion's typing and attacking class.
+function abilityValue(f, n) {
+  let s = AB_PREF[n] ?? 1;
+  const imm = IMMUNE_AB[n];
+  if (imm) { const m = typeMult(imm, f.types);
+    s = m === 0 ? 0.3 : m > 1 ? s + 6 : m < 1 ? s * 0.5 : s; }   // already immune/resistant -> nearly useless; weak -> very useful
+  if (n === "hugepower" || n === "purepower") s = f.atk >= f.spa ? s : 2;
+  if (n === "guts" || n === "hustle" || n === "ironfist" || n === "reckless") s = f.atk >= f.spa ? s : Math.min(s, 1);
+  if (n === "reckless" || n === "rockhead") { const recoil = new Set(["double-edge", "take-down", "brave-bird", "flare-blitz", "wood-hammer", "head-smash", "wild-charge", "volt-tackle", "submission", "head-charge"]);
+    if (!fusedMoves(f).some(e => recoil.has(MOVES[e.id]?.n))) s = 0.5; }
+  if (n === "adaptability") s = f.types.length === 1 ? s + 1 : s - 1;
+  return s;
+}
 function moveEff(m, f, cls) {
   if (!m || m.p <= 0 || !m.a || NO_MOVE.has(m.n) || (cls && m.c !== cls)) return 0;
   return m.p * Math.min(m.a, 100) / 100 * (f.types.includes(m.t) ? 1.5 : 1) * (PEN[m.n] ?? 1);
@@ -385,7 +400,7 @@ function bestMoveset(f, pref) {
 }
 function abilityPick(f) {
   const set = new Map();
-  fusedAbilities(f).forEach(({ n }) => set.set(n, (AB_PREF[n] ?? 1)));
+  fusedAbilities(f).forEach(({ n }) => set.set(n, abilityValue(f, n)));
   return [...set].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n]) => n);
 }
 function renderBest() {
@@ -402,7 +417,7 @@ function bestSetupHtml(f, r) {
   const altNat = tank ? (phys ? "Impish" : "Careful") : fast ? (phys ? "Adamant" : "Modest") : (phys ? "Jolly" : "Timid");
   const natWhy = tank ? `Wytrzymała fuzja — podbija ${SN[u]}, obniża nieużywany atak (${SN[d]}).`
     : `${u === 5 ? "Szybkość" : SN[u]} jest kluczowa (${fast ? "fuzja jest szybka — nie warto jej tracić" : "maksymalna moc ataku"}); obniżony ${SN[d]} nie jest używany przez moveset.`;
-  const abs = fusedAbilities(f).map(x => ({ ...x, s: AB_PREF[x.n] ?? 1 })).sort((x, y) => y.s - x.s);
+  const abs = fusedAbilities(f).map(x => ({ ...x, s: abilityValue(f, x.n) })).sort((x, y) => y.s - x.s);
   const best = abs[0], TAG = { reg: "zwykła", alt: "druga", hid: "ukryta" };
   const imm = best && IMMUNE_AB[best.n];
   const abWhy = best ? `${abDesc(best.n)}${imm && typeMult(imm, f.types) > 1 ? ` Dodatkowo daje odporność na typ ${imm}, na który fuzja jest słaba.` : ""}` : "";
@@ -619,10 +634,10 @@ function rateBuild(bd) {
   if (d === 5 && f.spe >= 80 && !tank) tips.push("Charakter obniża Szybkość, a ta fuzja jest szybka.");
   if (bd.ivs.some(v => v < 25)) tips.push("Część IV jest niska — 31 IV to standard.");
   // 5 zdolność (10)
-  const ap = AB_PREF[bd.ability] ?? 1;
+  const ap = abilityValue(f, bd.ability);
   cat["Zdolność"] = [Math.min(10, 3 + ap * 0.7), 10];
   const best = abilityPick(f)[0];
-  if (best && best !== bd.ability && (AB_PREF[best] ?? 1) > ap + 1) tips.push(`Rozważ zdolność ${abName(best)}.`);
+  if (best && best !== bd.ability && abilityValue(f, best) > ap + 1) tips.push(`Rozważ zdolność ${abName(best)}.`);
   const total = Math.round(Object.values(cat).reduce((s, [v]) => s + v, 0));
   const grade = total >= 90 ? "S" : total >= 80 ? "A" : total >= 70 ? "B" : total >= 55 ? "C" : total >= 40 ? "D" : "F";
   if (!tips.length) tips.push("Świetny build — nie widzę oczywistych błędów.");
