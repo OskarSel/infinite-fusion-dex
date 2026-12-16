@@ -15,6 +15,7 @@ for r in rows("pokemon_stats"):
 for r in rows("pokemon_types"):
     i = int(r["pokemon_id"])
     if i in mons: tps.setdefault(i, {})[int(r["slot"])] = types[int(r["type_id"])]
+evo_from = {int(r["id"]): int(r["evolves_from_species_id"] or 0) for r in rows("pokemon_species")}
 ab_names, ab_gen = {}, {}
 for r in rows("abilities"):
     ab_names[int(r["id"])] = r["identifier"]; ab_gen[int(r["id"])] = int(r["generation_id"])
@@ -32,7 +33,7 @@ for i in sorted(mons):
     out.append({"id": i, "name": mons[i],
                 "types": [tps[i][k] for k in sorted(tps[i])],
                 "stats": [s[k] for k in range(1, 7)],
-                "abilities": pab.get(i, [])})  # hp atk def spa spd spe
+                "abilities": pab.get(i, []), "from": evo_from.get(i, 0)})  # hp atk def spa spd spe
 json.dump(out, open("data/pokemon.json", "w"), separators=(",", ":"))
 print(len(out), "pokemon written")
 used_ab = {a for m in out for a, _ in m["abilities"]}

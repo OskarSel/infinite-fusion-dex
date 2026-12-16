@@ -4,7 +4,9 @@ Statyczna strona do podglądu fuzji z Pokémon Infinite Fusion (dex #1–501): t
 
 Zakładki: **Kalkulator i ruchy** (ruchy z poziomu/TM/tutor/egg obu składników, STAB), **Asystent** (typ, ulubione Pokémony, rola, min BST → top 10 fuzji), **Drużyna i zapisane** (ulubione fuzje, drużyna 6 slotów z analizą słabości/pokrycia i podpowiedzią uzupełnienia), **Wszystkie fuzje** (tabela z filtrami).
 
-Kalkulator pokazuje też zdolności obu składników, porównanie z odwróconą fuzją i pozwala skopiować link do konkretnej fuzji (`#h=94&b=149`). Ulubione i drużyna zapisują się w przeglądarce (localStorage).
+Kalkulator pokazuje też zdolności obu składników, porównanie z odwróconą fuzją i pozwala skopiować link do konkretnej fuzji (`#h=94&b=149`). Każdą część fuzji można ewoluować lub cofnąć (przyciski „▲ Ewoluuj” / „▼ Cofnij” oraz lista całej linii ewolucyjnej, także gałęzie jak Ralts → Gardevoir/Gallade) – statystyki, typy, zdolności i ruchy przeliczają się od razu.
+
+Ulubione i drużyna zapisują się w przeglądarce (localStorage).
 
 ## Uruchomienie
 ```bash
@@ -18,6 +20,6 @@ python3 -m http.server 8000   # potem http://localhost:8000
 Głowa → HP, Sp. Atak, Sp. Obrona; ciało → Atak, Obrona, Szybkość. Statystyka dominująca = ⌊(2·dominujący + drugi) / 3⌋. Typ: pierwszy typ głowy + ostatni typ ciała (jeśli się powtarza, drugi typ ciała).
 
 ## TODO
-- Ewolucje, alternatywne formy, ruchy z nowszych generacji
+- Alternatywne formy (Mega itp.), ewolucje powyżej dexa #501, ruchy z nowszych generacji
 - Ocena asystenta jest heurystyką (statystyki, słabości, moc ruchów STAB, pokrycie typów) – do dostrojenia
 - Zweryfikować wzór typów i listę Pokémonów z aktualną wersją gry

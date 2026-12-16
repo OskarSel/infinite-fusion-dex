@@ -29,7 +29,23 @@ function fuse(h, b) {
 const cur = () => fuse(mons[$("head").value - 1], mons[$("body").value - 1]);
 
 /* ---------- Kalkulator ---------- */
+/* ---------- Ewolucje ---------- */
+let KIDS = {};
+function family(id) {
+  let root = mons[id - 1]; while (root.from && mons[root.from - 1]) root = mons[root.from - 1];
+  const out = [], walk = (m, d) => { out.push({ m, d }); (KIDS[m.id] || []).forEach(k => walk(k, d + 1)); };
+  walk(root, 0); return out;
+}
+function renderEvo(side) {
+  const sel = $(side), id = +sel.value, fam = family(id), box = $("evo-" + side);
+  const nexts = KIDS[id] || [], prev = mons[id - 1].from && mons[mons[id - 1].from - 1];
+  if (fam.length < 2) { box.innerHTML = `<span class="mini">brak ewolucji</span>`; return; }
+  box.innerHTML = (prev ? `<button class="evb" data-side="${side}" data-to="${prev.id}">▼ Cofnij do ${cap(prev.name)}</button>` : "") +
+    nexts.map(n => `<button class="evb up" data-side="${side}" data-to="${n.id}">▲ Ewoluuj w ${cap(n.name)}</button>`).join("") +
+    `<div class="chain">${fam.map(({ m, d }) => `<button class="chip2 ${m.id === id ? "on" : ""}" data-side="${side}" data-to="${m.id}" style="margin-left:${d * 8}px">${cap(m.name)}</button>`).join("")}</div>`;
+}
 function renderResult() {
+  renderEvo("head"); renderEvo("body");
   const f = cur(), {h, b} = f;
   $("result").innerHTML = `
     <div class="sprites"><img src="${SPRITE(h.id)}" alt=""><span>+</span><img src="${SPRITE(b.id)}" alt=""></div>
@@ -238,7 +254,7 @@ function showTab(t) {
 Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/${n}.json`).then(r => r.json())))
 .then(([data, mv, chart, abd]) => {
   mons = data; ABDESC = abd; FAVS = store.get('favs', []); TEAM = store.get('team', []); MOVES = mv.moves; LEARN = mv.learn; CHART = chart; TYPES = Object.keys(chart);
-  mons.forEach(m => byName[m.name] = m);
+  mons.forEach(m => { byName[m.name] = m; if (m.from) (KIDS[m.from] ||= []).push(m); });
   const opts = mons.map(m => `<option value="${m.id}">#${m.id} ${cap(m.name)}</option>`).join("");
   $("head").innerHTML = $("body").innerHTML = opts;
   $("monlist").innerHTML = mons.map(m => `<option value="${m.name}">`).join("");
@@ -248,6 +264,8 @@ Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/
   for (const h of mons) for (const b of mons) if (h !== b) rows.push(fuse(h, b));
   renderResult(); buildTable(); renderTeam(); renderFavs();
   $("head").onchange = $("body").onchange = renderResult;
+  document.querySelector(".picker").addEventListener("click", e => { const t = e.target.closest("[data-to]");
+    if (t) { $(t.dataset.side).value = t.dataset.to; renderResult(); } });
   $("swap").onclick = () => { [$("head").value, $("body").value] = [$("body").value, $("head").value]; renderResult(); };
   $("rand").onclick = () => { $("head").value = 1 + Math.floor(Math.random() * mons.length);
     $("body").value = 1 + Math.floor(Math.random() * mons.length); renderResult(); };
