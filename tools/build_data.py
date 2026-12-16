@@ -47,6 +47,9 @@ for r in rows("moves"):
     mv[int(r["id"])] = {"n": r["identifier"], "t": types.get(int(r["type_id"])),
         "c": CLASS.get(r["damage_class_id"]), "p": int(r["power"] or 0),
         "a": int(r["accuracy"] or 0), "pp": int(r["pp"] or 0)}
+# Return/Frustration have variable power in PokeAPI (null); use the max-happiness value for Return.
+for k, v in mv.items():
+    if v["n"] == "return": v["p"] = 102
 METHOD = {"1": "l", "2": "e", "3": "u", "4": "t"}  # level-up, egg, tutor, machine
 learn = {}
 for r in rows("pokemon_moves"):
