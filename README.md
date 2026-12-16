@@ -6,6 +6,8 @@ Zakładki: **Kalkulator i ruchy** (ruchy z poziomu/TM/tutor/egg obu składników
 
 Kalkulator pokazuje też zdolności obu składników, porównanie z odwróconą fuzją i pozwala skopiować link do konkretnej fuzji (`#h=94&b=149`). **Najlepszy moveset** (4 ruchy: STAB, pokrycie typów, setup/regeneracja + zdolność, charakter i EV), **Pojedynek i porównanie** (porównanie dwóch fuzji, uproszczony kalkulator obrażeń z poziomami, wyszukiwarka kontr) oraz **wyszukiwarka najlepszego partnera** dla wybranego Pokémona w zakładce Asystent.
 
+**Mass Fuse – Fusion Optimizer** (`massfuse.js`): wpisujesz swoje Pokémony (także kilka egzemplarzy, shiny, wklejanie listy), a agent ocenia wszystkie fuzje w obu orientacjach i dobiera rozłączne pary algorytmem maksymalnej wagi (dokładne DP po podzbiorach do 20 wolnych Pokémonów, heurystyka z lokalnym przeszukiwaniem powyżej) z uwzględnieniem synergii drużyny. 9 celów optymalizacji, blokady (Pokémon „bez fuzji”, zablokowana para), Double Shiny Only, Generate Alternative, aktywna szóstka + rezerwa, analiza zestawu, zapis/eksport buildów i dodawanie do Team Buildera. Wbudowany autotest algorytmu (przycisk na dole zakładki).
+
 **Personalizuj fuzję**: poziom, charakter, zdolność, IV/EV (limit 510), własne ruchy (wyszukiwanie wśród ruchów fuzji lub wszystkich ruchów gry – przydatne przy TM z randomizera), przeliczone staty oraz **oceniacz** (0–100, ocena S–F, wskazówki). Build można zapisać albo dodać do drużyny i później edytować.
 
 Każdą część fuzji można ewoluować lub cofnąć (przyciski „▲ Ewoluuj” / „▼ Cofnij” oraz lista całej linii ewolucyjnej, także gałęzie jak Ralts → Gardevoir/Gallade) – statystyki, typy, zdolności i ruchy przeliczają się od razu.

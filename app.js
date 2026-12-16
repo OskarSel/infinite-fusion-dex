@@ -291,7 +291,7 @@ Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/
   const m = location.hash.match(/h=(\d+)&b=(\d+)/);
   $("head").value = m && +m[1] <= mons.length ? m[1] : 25; $("body").value = m && +m[2] <= mons.length ? m[2] : 6;
   for (const h of mons) for (const b of mons) if (h !== b) rows.push(fuse(h, b));
-  bindSearch(); renderResult(); buildTable(); renderTeam(); renderFavs(); renderBuilds(); initExtras(); initBuilder();
+  bindSearch(); renderResult(); buildTable(); renderTeam(); renderFavs(); renderBuilds(); initExtras(); initBuilder(); if (typeof initMassFuse === "function") initMassFuse();
   $("head").onchange = $("body").onchange = renderResult;
   document.querySelector(".picker").addEventListener("click", e => { const t = e.target.closest("[data-to]");
     if (t) { $(t.dataset.side).value = t.dataset.to; renderResult(); } });
@@ -510,8 +510,10 @@ function autoBuild(f) {
   if (tank) { evs[0] = 252; evs[phys ? 2 : 4] = 252; evs[mi] = 4; nature = phys ? "Bold" : "Calm"; }
   else { evs[mi] = 252; if (fast) { evs[5] = 252; evs[0] = 4; } else { evs[0] = 252; evs[2] = 4; }
     nature = phys ? (fast ? "Jolly" : "Adamant") : (fast ? "Timid" : "Modest"); }
-  return { h: f.h.id, b: f.b.id, lvl: 50, nature, ability: r.ab[0] || fusedAbilities(f)[0]?.n || "", ivs: [31, 31, 31, 31, 31, 31], evs,
+  const out = { h: f.h.id, b: f.b.id, lvl: 50, nature, ability: r.ab[0] || fusedAbilities(f)[0]?.n || "", ivs: [31, 31, 31, 31, 31, 31], evs,
     moves: [...r.picks.map(p => p.m && p.e.id), 0, 0, 0, 0].slice(0, 4) };
+  Object.defineProperty(out, "_ms", { value: r }); // detailed picks (with reasons) for other modules
+  return out;
 }
 function loadBuild(bd, idx) {
   BD = JSON.parse(JSON.stringify(bd)); bdEdit = idx;

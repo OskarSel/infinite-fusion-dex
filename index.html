@@ -16,6 +16,7 @@
     <button data-tab="team">Drużyna i zapisane</button>
     <button data-tab="build">Personalizuj fuzję</button>
     <button data-tab="duel">Pojedynek i porównanie</button>
+    <button data-tab="mf">Mass Fuse</button>
     <button data-tab="all">Wszystkie fuzje</button>
   </nav>
 </header>
@@ -169,6 +170,47 @@
     </section>
   </div>
 
+  <!-- MASS FUSE -->
+  <div id="tab-mf" class="tab" hidden>
+    <section class="card">
+      <h2>Mass Fuse – Fusion Optimizer</h2>
+      <p class="hint">Wpisz swoje Pokémony (także kilka egzemplarzy i shiny). Agent oceni wszystkie fuzje obu orientacji i dobierze rozłączne pary, tak aby łączny wynik był najwyższy. Proponuje wyłącznie Pokémony z Twojej listy.</p>
+      <div class="filters">
+        <label>Pokémon <input id="mfname" list="monlist" placeholder="Szukaj…" autocomplete="off"></label>
+        <label>Ilość <input id="mfqty" type="number" min="1" max="30" value="1" class="num"></label>
+        <label class="inline"><input id="mfshiny" type="checkbox"> ✨ shiny</label>
+        <button id="mfadd">Dodaj</button>
+      </div>
+      <details><summary>Wklej listę (np. „Pikachu x2, Gengar shiny, Lugia")</summary>
+        <textarea id="mfpaste" rows="3" placeholder="Pikachu x2, Gengar shiny, Lugia, Regigigas"></textarea>
+        <div><button id="mfpastebtn">Dodaj z tekstu</button> <span id="mfpastemsg" class="hint"></span></div></details>
+      <div class="hint">Lista: <b id="mfcount">0</b> Pokémonów · <button id="mfclear">Wyczyść listę</button></div>
+      <div id="mflist" class="mflist"></div>
+    </section>
+    <section class="card">
+      <h2>Ustawienia</h2>
+      <div class="filters">
+        <label>Cel optymalizacji <select id="mfgoal"></select></label>
+        <label>Tryb <select id="mfmode"><option value="mass">Optimal Mass Fusion (rozłączne pary)</option><option value="best">Best Individual Fusions (ranking)</option></select></label>
+        <label class="inline"><input id="mfds" type="checkbox"> ✨ Double Shiny Only</label>
+      </div>
+      <div class="field"><span>Blokady: Pokémon oznaczony „bez fuzji” (w liście) zostaje sam. Możesz też zablokować konkretną parę (zachowaj fuzję):</span>
+        <div class="filters">
+          <label>A <select id="mfla"></select></label><label>B <select id="mflb"></select></label>
+          <label>Orientacja <select id="mflo"><option value="auto">najlepsza</option><option value="a">A = głowa</option><option value="b">B = głowa</option></select></label>
+          <button id="mflock">Zablokuj parę</button></div>
+        <div id="mflocks"></div></div>
+      <div class="actions"><button id="mfrun" class="primary">▶ Analizuj / Recalculate</button><button id="mfalt">🔀 Generate Alternative</button></div>
+      <div id="mfprog" class="prog" hidden><div class="bar"><i id="mfbar" style="width:0"></i></div><span id="mfptxt" class="mini"></span></div>
+    </section>
+    <section id="mfsummary"></section>
+    <section id="mfcards"></section>
+    <section id="mfteam"></section>
+    <section id="mfactions"></section>
+    <section class="card"><h2>Zapisane zestawy <small id="mfsetcount"></small></h2><div id="mfsets"></div>
+      <div class="hint"><button id="mftest">Uruchom autotest algorytmu</button></div><pre id="mftestout" class="testout"></pre></section>
+  </div>
+
   <!-- WSZYSTKIE -->
   <div id="tab-all" class="tab" hidden>
     <h2>Wszystkie fuzje <small id="count"></small></h2>
@@ -190,6 +232,7 @@
   </div>
 </main>
 <footer>Dane i wzory wyciągnięte z plików gry Pokémon Infinite Fusion (repo infinitefusion-e18). Fuzja: głowa → HP/SpA/SpD, ciało → Atk/Def/Spe; stat = ⌊2·dominujący/3⌋ + ⌊drugi/3⌋.</footer>
+<script src="massfuse.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
