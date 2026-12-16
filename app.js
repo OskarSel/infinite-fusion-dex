@@ -394,7 +394,25 @@ function renderBest() {
   $("best").innerHTML = `<div class="moveset">` + r.picks.map(({ m, e, why }) => `<div class="mv"><div><b>${cap(m.n)}</b> ${badge(m.t)}</div>
     <div class="mini">${m.p ? `${m.c} · moc ${m.p} · cel. ${m.a || "—"}` : "status"} · ${"l" in e.kinds ? `Lv ${e.kinds.l}` : e.kinds.t != null ? "TM/Tutor" : e.kinds.u != null ? "tutor" : "egg"}</div>
     <div class="why">${why}</div></div>`).join("") + `</div>
-    <div class="hint">Zdolność: <b>${r.ab.map(abName).join(" lub ")}</b> · Charakter: <b>${r.nature}</b> · EV: <b>${r.evs}</b> · styl: ${r.cls === "physical" ? "fizyczny" : "specjalny"}</div>`;
+    <div class="hint">Styl: ${r.cls === "physical" ? "fizyczny" : "specjalny"}</div>` + bestSetupHtml(f, r);
+}
+function bestSetupHtml(f, r) {
+  const bd = autoBuild(f, $("brole").value), fin = finalStats(bd), [u, d] = NATURES[bd.nature];
+  const phys = r.cls === "physical", tank = (phys ? f.atk : f.spa) < 100 && f.hp + f.def + f.spd >= 260, fast = f.spe >= 90;
+  const altNat = tank ? (phys ? "Impish" : "Careful") : fast ? (phys ? "Adamant" : "Modest") : (phys ? "Jolly" : "Timid");
+  const natWhy = tank ? `Wytrzymała fuzja — podbija ${SN[u]}, obniża nieużywany atak (${SN[d]}).`
+    : `${u === 5 ? "Szybkość" : SN[u]} jest kluczowa (${fast ? "fuzja jest szybka — nie warto jej tracić" : "maksymalna moc ataku"}); obniżony ${SN[d]} nie jest używany przez moveset.`;
+  const abs = fusedAbilities(f).map(x => ({ ...x, s: AB_PREF[x.n] ?? 1 })).sort((x, y) => y.s - x.s);
+  const best = abs[0], TAG = { reg: "zwykła", alt: "druga", hid: "ukryta" };
+  const imm = best && IMMUNE_AB[best.n];
+  const abWhy = best ? `${abDesc(best.n)}${imm && typeMult(imm, f.types) > 1 ? ` Dodatkowo daje odporność na typ ${imm}, na który fuzja jest słaba.` : ""}` : "";
+  return `<div class="cols2" style="margin-top:10px">
+    <div class="mv"><div class="mini">Najlepszy charakter</div><div><b>${natLabel(bd.nature)}</b></div><div class="mini">${natWhy}</div>
+      <div class="mini">Alternatywa: ${natLabel(altNat)} · staty Lv ${bd.lvl}: ${fin.map((v, i) => `${["HP", "Atk", "Def", "SpA", "SpD", "Spe"][i]} ${v}`).join(" · ")}</div>
+      <div class="mini">EV: <b>${r.evs}</b></div></div>
+    <div class="mv"><div class="mini">Najlepsza zdolność</div><div><b>${best ? abName(best.n) : "—"}</b> <span class="mini">${best ? `(${TAG[best.tag]} · ${best.from.join("+")})` : ""}</span></div>
+      <div class="mini">${abWhy}</div>
+      ${abs.length > 1 ? `<div class="mini">Inne opcje: ${abs.slice(1).map(x => `${abName(x.n)} (${TAG[x.tag]})`).join(", ")}</div>` : ""}</div></div>`;
 }
 
 /* ---------- Partner ---------- */
@@ -502,8 +520,8 @@ let BD = null, bdEdit = -1;
 const finalStats = bd => { const f = fuse(mons[bd.h - 1], mons[bd.b - 1]), [u, d] = NATURES[bd.nature];
   return f.stats.map((B, i) => { const core = Math.floor((2 * B + bd.ivs[i] + Math.floor(bd.evs[i] / 4)) * bd.lvl / 100);
     return i === 0 ? core + bd.lvl + 10 : Math.floor((core + 5) * (i === u ? 1.1 : i === d ? 0.9 : 1)); }); };
-function autoBuild(f) {
-  const r = bestMoveset(f, "auto"), phys = r.cls === "physical", fast = f.spe >= 90;
+function autoBuild(f, pref = "auto") {
+  const r = bestMoveset(f, pref), phys = r.cls === "physical", fast = f.spe >= 90;
   const bulky = f.hp + f.def + f.spd, mainBase = phys ? f.atk : f.spa, tank = mainBase < 100 && bulky >= 260;
   const mi = phys ? 1 : 3, evs = [0, 0, 0, 0, 0, 0];
   let nature;
