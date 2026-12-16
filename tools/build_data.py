@@ -15,14 +15,28 @@ for r in rows("pokemon_stats"):
 for r in rows("pokemon_types"):
     i = int(r["pokemon_id"])
     if i in mons: tps.setdefault(i, {})[int(r["slot"])] = types[int(r["type_id"])]
+ab_names, ab_gen = {}, {}
+for r in rows("abilities"):
+    ab_names[int(r["id"])] = r["identifier"]; ab_gen[int(r["id"])] = int(r["generation_id"])
+ab_desc = {}
+for r in rows("ability_prose"):
+    if r["local_language_id"] == "9": ab_desc[ab_names[int(r["ability_id"])]] = r["short_effect"]
+pab = {}
+for r in rows("pokemon_abilities"):
+    i, a = int(r["pokemon_id"]), int(r["ability_id"])
+    if i in mons and ab_gen[a] <= 5:
+        pab.setdefault(i, []).append([ab_names[a], int(r["is_hidden"])])
 out = []
 for i in sorted(mons):
     s = stats[i]
     out.append({"id": i, "name": mons[i],
                 "types": [tps[i][k] for k in sorted(tps[i])],
-                "stats": [s[k] for k in range(1, 7)]})  # hp atk def spa spd spe
+                "stats": [s[k] for k in range(1, 7)],
+                "abilities": pab.get(i, [])})  # hp atk def spa spd spe
 json.dump(out, open("data/pokemon.json", "w"), separators=(",", ":"))
 print(len(out), "pokemon written")
+used_ab = {a for m in out for a, _ in m["abilities"]}
+json.dump({k: v for k, v in ab_desc.items() if k in used_ab}, open("data/abilities.json", "w"), separators=(",", ":"))
 
 # --- moves, learnsets (Black 2 / White 2 = version group 14), type chart ---
 VG = "14"

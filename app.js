@@ -6,6 +6,11 @@ const LEGENDARY = new Set([144,145,146,150,151,243,244,245,249,250,251,377,378,3
 const $ = id => document.getElementById(id);
 const cap = s => s.split("-").map(w => w[0].toUpperCase() + w.slice(1)).join(" ");
 const badge = t => `<span class="type ${t}">${t}</span>`;
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem("ifd-" + k)) ?? d; } catch { return d; } },
+  set: (k, v) => localStorage.setItem("ifd-" + k, JSON.stringify(v)) };
+let FAVS = [], TEAM = [], ABDESC = {};
+const key = (h, b) => `${h}-${b}`;
 let mons = [], byName = {}, rows = [], shown = 50, MOVES = {}, LEARN = {}, CHART = {}, TYPES = [];
 
 // Head gives HP/SpA/SpD, body gives Atk/Def/Spe (2/3 dominant + 1/3 other, floored).
@@ -31,8 +36,29 @@ function renderResult() {
     <h2>${cap(h.name)} / ${cap(b.name)}</h2>
     <div>${f.types.map(badge).join(" ")}</div>
     ${f.stats.map((v, i) => `<div class="stat"><span>${STAT_NAMES[i]}</span><div class="bar"><i style="width:${Math.min(100, v / 2)}%"></i></div><b>${v}</b></div>`).join("")}
-    <div class="bst">BST: <b>${f.bst}</b></div>${defenseHtml(f.types)}`;
+    <div class="bst">BST: <b>${f.bst}</b></div>${defenseHtml(f.types)}
+    ${abilitiesHtml(f)}${reverseHtml(f)}
+    <div class="actions">
+      <button data-act="fav">${FAVS.includes(key(h.id, b.id)) ? "★ Zapisana" : "☆ Zapisz"}</button>
+      <button data-act="team">+ Do drużyny</button>
+      <button data-act="link">🔗 Kopiuj link</button></div>`;
+  location.hash = `h=${h.id}&b=${b.id}`;
   renderMoves();
+}
+function abilitiesHtml(f) {
+  const seen = new Map();
+  [["głowa", f.h], ["ciało", f.b]].forEach(([side, p]) => p.abilities.forEach(([n, hid]) => {
+    const e = seen.get(n) || { hid, from: [] }; e.from.push(side); e.hid = e.hid && hid; seen.set(n, e); }));
+  return `<div class="abil"><b>Zdolności</b> <span class="hint">(fuzja może mieć zdolność dowolnego składnika)</span>` +
+    [...seen].map(([n, e]) => `<div><span class="ab">${cap(n)}${e.hid ? " (ukryta)" : ""}</span> <span class="mini">${e.from.join("+")}</span> — ${ABDESC[n] || ""}</div>`).join("") + `</div>`;
+}
+function reverseHtml(f) {
+  if (f.h === f.b) return "";
+  const r = fuse(f.b, f.h);
+  const diff = f.stats.map((v, i) => { const d = r.stats[i] - v;
+    return `<span class="${d > 0 ? "up" : d < 0 ? "down" : ""}">${["HP","Atk","Def","SpA","SpD","Spe"][i]} ${r.stats[i]}${d ? ` (${d > 0 ? "+" : ""}${d})` : ""}</span>`; }).join(" · ");
+  return `<div class="rev"><b>Odwrócona fuzja</b> (${cap(f.b.name)} / ${cap(f.h.name)}) ${r.types.map(badge).join(" ")} — BST ${r.bst} (${r.bst - f.bst >= 0 ? "+" : ""}${r.bst - f.bst})
+    <div class="mini">${diff}</div></div>`;
 }
 function typeMult(att, types) { return types.reduce((m, d) => m * (CHART[att]?.[d] ?? 1), 1); }
 function defenseHtml(types) {
@@ -144,6 +170,54 @@ function suggest() {
     : `<p class="card">Brak fuzji spełniających warunki — poluzuj filtry (np. obniż min BST).</p>`;
 }
 
+/* ---------- Drużyna i zapisane ---------- */
+const fromKey = k => { const [h, b] = k.split("-").map(Number); return fuse(mons[h - 1], mons[b - 1]); };
+const fname = f => `${cap(f.h.name)} / ${cap(f.b.name)}`;
+function renderFavs() {
+  $("favcount").textContent = `(${FAVS.length})`;
+  $("favs").innerHTML = FAVS.length ? FAVS.map(k => { const f = fromKey(k);
+    return `<div class="row"><span><b>${fname(f)}</b> ${f.types.map(badge).join(" ")} <span class="mini">BST ${f.bst}</span></span>
+      <span><button data-act="open" data-k="${k}">Otwórz</button> <button data-act="tofavteam" data-k="${k}">+ Drużyna</button> <button data-act="rmfav" data-k="${k}">✕</button></span></div>`; }).join("")
+    : `<p class="hint">Brak zapisanych fuzji — użyj „☆ Zapisz” w kalkulatorze.</p>`;
+}
+function renderTeam() {
+  $("tsize").textContent = `(${TEAM.length}/6)`;
+  const fs = TEAM.map(fromKey);
+  $("team").innerHTML = fs.map((f, i) => `<div class="slot"><b>${fname(f)}</b><div>${f.types.map(badge).join(" ")}</div>
+    <div class="mini">BST ${f.bst}</div><button data-act="openteam" data-k="${TEAM[i]}">Otwórz</button> <button data-act="rmteam" data-i="${i}">✕</button></div>`).join("")
+    || `<p class="hint">Drużyna jest pusta.</p>`;
+  if (!fs.length) { $("tanalysis").innerHTML = ""; return; }
+  const rowsT = TYPES.map(a => { let w = 0, r = 0; fs.forEach(f => { const m = typeMult(a, f.types); if (m > 1) w++; else if (m < 1) r++; });
+    return { a, w, r }; });
+  const bad = rowsT.filter(x => x.w > x.r && x.w >= 2);
+  const hitTypes = new Set(fs.flatMap(f => f.types));
+  const uncovered = TYPES.filter(d => ![...hitTypes].some(t => (CHART[t]?.[d] ?? 1) > 1));
+  const avg = Math.round(fs.reduce((s, f) => s + f.bst, 0) / fs.length);
+  $("tanalysis").innerHTML = `<div class="analysis">
+    <div><b>Średni BST:</b> ${avg} · <b>Średnia szybkość:</b> ${Math.round(fs.reduce((s, f) => s + f.spe, 0) / fs.length)}</div>
+    <div><b>Wspólne słabości:</b> ${bad.map(x => `${badge(x.a)} (${x.w} słabych / ${x.r} odpornych)`).join(" ") || "brak poważnych"}</div>
+    <div><b>Typy bez super-skutecznego STAB:</b> ${uncovered.map(badge).join(" ") || "pełne pokrycie"}</div>
+    <div class="tgrid">${rowsT.map(x => `<span class="tcell ${x.w > x.r ? "bad" : x.r > x.w ? "good" : ""}">${badge(x.a)}<i>${x.w}↓ ${x.r}↑</i></span>`).join("")}</div></div>`;
+}
+function suggestTeam() {
+  if (TEAM.length >= 6) { $("tsug").innerHTML = `<p class="hint">Drużyna jest pełna.</p>`; return; }
+  const fs = TEAM.map(fromKey);
+  const weak = TYPES.map(a => ({ a, n: fs.filter(f => typeMult(a, f.types) > 1).length })).filter(x => x.n);
+  const have = new Set(fs.flatMap(f => f.types));
+  const unc = TYPES.filter(d => !fs.length || ![...have].some(t => (CHART[t]?.[d] ?? 1) > 1));
+  const used = new Set(TEAM.flatMap(k => k.split("-")));
+  const scored = rows.filter(f => f.bst >= 480 && !LEGENDARY.has(f.h.id) && !LEGENDARY.has(f.b.id)).map(f => {
+    let s = f.bst / 40;
+    weak.forEach(({ a, n }) => { const m = typeMult(a, f.types); s += (m === 0 ? 3 : m < 1 ? 2 : m > 1 ? -2 : 0) * n; });
+    unc.forEach(d => { if (f.types.some(t => (CHART[t]?.[d] ?? 1) > 1)) s += 2; });
+    s += defScore(f.types) * 0.5;
+    if (used.has(String(f.h.id)) || used.has(String(f.b.id))) s -= 3;
+    return { f, s }; }).sort((a, b) => b.s - a.s).slice(0, 5);
+  $("tsug").innerHTML = `<h3>Propozycje do uzupełnienia</h3>` + scored.map(({ f }) =>
+    `<div class="row"><span><b>${fname(f)}</b> ${f.types.map(badge).join(" ")} <span class="mini">BST ${f.bst}</span></span>
+     <button data-act="addsug" data-k="${key(f.h.id, f.b.id)}">+ Dodaj</button></div>`).join("");
+}
+
 /* ---------- Tabela ---------- */
 function buildTable() {
   const q = $("q").value.toLowerCase().trim(), minb = +$("minbst").value || 0, key = $("sort").value;
@@ -161,17 +235,18 @@ function showTab(t) {
   document.querySelectorAll(".tab").forEach(e => e.hidden = e.id !== "tab-" + t);
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
 }
-Promise.all(["pokemon", "moves", "typechart"].map(n => fetch(`data/${n}.json`).then(r => r.json())))
-.then(([data, mv, chart]) => {
-  mons = data; MOVES = mv.moves; LEARN = mv.learn; CHART = chart; TYPES = Object.keys(chart);
+Promise.all(["pokemon", "moves", "typechart", "abilities"].map(n => fetch(`data/${n}.json`).then(r => r.json())))
+.then(([data, mv, chart, abd]) => {
+  mons = data; ABDESC = abd; FAVS = store.get('favs', []); TEAM = store.get('team', []); MOVES = mv.moves; LEARN = mv.learn; CHART = chart; TYPES = Object.keys(chart);
   mons.forEach(m => byName[m.name] = m);
   const opts = mons.map(m => `<option value="${m.id}">#${m.id} ${cap(m.name)}</option>`).join("");
   $("head").innerHTML = $("body").innerHTML = opts;
   $("monlist").innerHTML = mons.map(m => `<option value="${m.name}">`).join("");
   $("atypes").innerHTML = TYPES.map(t => `<button class="chip type ${t}" data-t="${t}">${t}</button>`).join("");
-  $("head").value = 25; $("body").value = 6;
+  const m = location.hash.match(/h=(\d+)&b=(\d+)/);
+  $("head").value = m && +m[1] <= mons.length ? m[1] : 25; $("body").value = m && +m[2] <= mons.length ? m[2] : 6;
   for (const h of mons) for (const b of mons) if (h !== b) rows.push(fuse(h, b));
-  renderResult(); buildTable();
+  renderResult(); buildTable(); renderTeam(); renderFavs();
   $("head").onchange = $("body").onchange = renderResult;
   $("swap").onclick = () => { [$("head").value, $("body").value] = [$("body").value, $("head").value]; renderResult(); };
   $("rand").onclick = () => { $("head").value = 1 + Math.floor(Math.random() * mons.length);
@@ -184,6 +259,18 @@ Promise.all(["pokemon", "moves", "typechart"].map(n => fetch(`data/${n}.json`).t
   ["mq", "mdmg", "mstab"].forEach(id => $(id).oninput = renderMoves);
   $("atypes").onclick = e => { if (e.target.dataset.t) e.target.classList.toggle("on"); };
   $("suggest").onclick = suggest;
+  $("result").onclick = e => { const act = e.target.dataset.act; if (!act) return;
+    const k = key($("head").value, $("body").value);
+    if (act === "fav") { FAVS = FAVS.includes(k) ? FAVS.filter(x => x !== k) : [...FAVS, k]; store.set("favs", FAVS); renderFavs(); renderResult(); }
+    if (act === "team") { if (TEAM.length >= 6) return alert("Drużyna ma już 6 fuzji."); TEAM.push(k); store.set("team", TEAM); renderTeam(); e.target.textContent = "✓ Dodano"; }
+    if (act === "link") { navigator.clipboard?.writeText(location.href); e.target.textContent = "✓ Skopiowano"; } };
+  $("tab-team").onclick = e => { const d = e.target.dataset, k = d.k;
+    if (d.act === "rmteam") { TEAM.splice(+d.i, 1); store.set("team", TEAM); renderTeam(); }
+    if (d.act === "rmfav") { FAVS = FAVS.filter(x => x !== k); store.set("favs", FAVS); renderFavs(); renderResult(); }
+    if (d.act === "tofavteam") { if (TEAM.length >= 6) return alert("Drużyna ma już 6 fuzji."); TEAM.push(k); store.set("team", TEAM); renderTeam(); }
+    if (d.act === "open" || d.act === "openteam") { const [h, b] = k.split("-"); $("head").value = h; $("body").value = b; showTab("calc"); renderResult(); scrollTo(0, 0); }
+    if (d.act === "addsug") { TEAM.push(k); store.set("team", TEAM); renderTeam(); } };
+  $("tsuggest").onclick = suggestTeam;
   $("suggestions").onclick = e => { const c = e.target.closest(".sug");
     if (c && e.target.classList.contains("open")) { $("head").value = c.dataset.h; $("body").value = c.dataset.b; showTab("calc"); renderResult(); scrollTo(0, 0); } };
 });

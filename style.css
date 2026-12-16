@@ -33,3 +33,13 @@ label.inline{flex-direction:row;align-items:center;gap:6px;font-size:13px}
 .rank{font-size:22px;font-weight:700;color:#5b8def;text-align:center}
 .mini{font-size:12px;color:#9aa;margin-top:3px}.why{font-size:13px;margin-top:4px;color:#b8d0ff}
 #mtbl td:nth-child(1){color:#9aa}
+.abil,.rev,.analysis{margin-top:12px;font-size:13px;display:grid;gap:4px}
+.ab{background:#2a3040;border-radius:4px;padding:1px 6px;font-weight:600}
+.up{color:#6fd07a}.down{color:#e07a7a}
+.actions{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.teamgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin:8px 0}
+.slot{background:#222633;border-radius:8px;padding:10px;display:grid;gap:4px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #2a3040;flex-wrap:wrap}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:4px;margin-top:6px}
+.tcell{display:flex;justify-content:space-between;align-items:center;padding:3px 6px;border-radius:6px;background:#222633}
+.tcell i{font-style:normal;font-size:11px;color:#9aa}.tcell.bad{outline:1px solid #e07a7a}.tcell.good{outline:1px solid #6fd07a}

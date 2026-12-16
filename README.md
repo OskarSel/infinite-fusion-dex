@@ -2,7 +2,9 @@
 
 Statyczna strona do podglądu fuzji z Pokémon Infinite Fusion (dex #1–501): typy, statystyki, BST, słabości, ruchy fuzji oraz asystent podpowiadający dobre fuzje.
 
-Zakładki: **Kalkulator i ruchy** (ruchy z poziomu/TM/tutor/egg obu składników, STAB), **Asystent** (typ, ulubione Pokémony, rola, min BST → top 10 fuzji), **Wszystkie fuzje** (tabela z filtrami).
+Zakładki: **Kalkulator i ruchy** (ruchy z poziomu/TM/tutor/egg obu składników, STAB), **Asystent** (typ, ulubione Pokémony, rola, min BST → top 10 fuzji), **Drużyna i zapisane** (ulubione fuzje, drużyna 6 slotów z analizą słabości/pokrycia i podpowiedzią uzupełnienia), **Wszystkie fuzje** (tabela z filtrami).
+
+Kalkulator pokazuje też zdolności obu składników, porównanie z odwróconą fuzją i pozwala skopiować link do konkretnej fuzji (`#h=94&b=149`). Ulubione i drużyna zapisują się w przeglądarce (localStorage).
 
 ## Uruchomienie
 ```bash
@@ -10,12 +12,12 @@ python3 -m http.server 8000   # potem http://localhost:8000
 ```
 
 ## Dane
-`python3 tools/build_data.py` pobiera dane z PokeAPI i zapisuje `data/pokemon.json`, `data/moves.json` (ruchy i learnsety z Black 2 / White 2) oraz `data/typechart.json`.
+`python3 tools/build_data.py` pobiera dane z PokeAPI i zapisuje `data/pokemon.json` (statystyki, typy, zdolności), `data/abilities.json`, `data/moves.json` (ruchy i learnsety z Black 2 / White 2) oraz `data/typechart.json`.
 
 ## Wzór fuzji
 Głowa → HP, Sp. Atak, Sp. Obrona; ciało → Atak, Obrona, Szybkość. Statystyka dominująca = ⌊(2·dominujący + drugi) / 3⌋. Typ: pierwszy typ głowy + ostatni typ ciała (jeśli się powtarza, drugi typ ciała).
 
 ## TODO
-- Zdolności, ewolucje, alternatywne formy
+- Ewolucje, alternatywne formy, ruchy z nowszych generacji
 - Ocena asystenta jest heurystyką (statystyki, słabości, moc ruchów STAB, pokrycie typów) – do dostrojenia
 - Zweryfikować wzór typów i listę Pokémonów z aktualną wersją gry
