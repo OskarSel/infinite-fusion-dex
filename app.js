@@ -385,13 +385,14 @@ function abMove(ab, m) { // -> { t: effective type, pow: base-power mult, atk: a
   if (ab === "compoundeyes") x.acc *= 1.3;
   return x;
 }
+const DRAIN = new Set(["absorb","mega-drain","giga-drain","drain-punch","leech-life","horn-leech","draining-kiss"]);
 function moveEff(m, f, cls, ab) {
   if (!m || m.p <= 0 || NO_MOVE.has(m.n) || (cls && m.c !== cls)) return 0;
   const x = abMove(ab, m), base = m.a || 100;           // accuracy 0 in the data = never misses
   const acc = ab === "noguard" ? 1 : Math.min(100, base * x.acc) / 100;
   const hits = ab === "skilllink" && m.k ? 5 : (m.k || 1);
   const stab = f.types.includes(x.t) ? (ab === "adaptability" ? 2 : 1.5) : 1;
-  const pen = ab === "contrary" && SELFDROP.has(m.n) ? 1.2 : (PEN[m.n] ?? 1);
+  const pen = (ab === "contrary" && SELFDROP.has(m.n) ? 1.2 : (PEN[m.n] ?? 1)) * (DRAIN.has(m.n) ? 1.6 : 1); // drain heals 50% of damage
   return m.p * x.pow * x.atk * hits * acc * stab * pen;
 }
 function bestMoveset(f, pref, ab = null) {
