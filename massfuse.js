@@ -44,7 +44,7 @@ function mfEval(h, b) {
   dmg.forEach(p => TYPES.forEach(d => { if ((CHART[p.m.t]?.[d] ?? 1) > 1) hit.add(d); }));
   f.types.forEach(t => TYPES.forEach(d => { if ((CHART[t]?.[d] ?? 1) > 1) hit.add(d); }));
   const stabHit = new Set(); f.types.forEach(t => TYPES.forEach(d => { if ((CHART[t]?.[d] ?? 1) > 1) stabHit.add(d); }));
-  const top = dmg.reduce((m, p) => Math.max(m, moveEff(p.m, f, null)), 0);
+  const top = dmg.reduce((m, p) => Math.max(m, moveEff(p.m, f, null, build.ability)), 0);
   const early = fusedMoves(f).map(x => ({ x, m: MOVES[x.id] })).filter(({ x, m }) => m && m.p > 0 && f.types.includes(m.t) && (("l" in x.kinds && x.kinds.l <= 32) || x.kinds.t != null))
     .reduce((mx, { m }) => Math.max(mx, moveEff(m, f, null)), 0);
   const role = mfRole(f, picks);
@@ -60,9 +60,9 @@ function mfGoalScore(e, goal) {
     case "offense": return 0.5 * mfNorm(e.main, 60, 170) + 0.25 * mfNorm(f.spe, 40, 140) + 0.25 * mfNorm(e.top, 40, 150);
     case "defense": return 0.6 * mfNorm(e.bulk, 200, 430) + 0.4 * mfNorm(e.defS, -20, 15);
     case "speed": return 0.7 * mfNorm(f.spe, 40, 140) + 0.3 * mfNorm(e.main, 60, 170);
-    case "ability": { const ab = e.build.ability, imm = IMMUNE_AB[ab];
+    case "ability": { const ab = e.build.ability, imm = IMMUNE_AB[ab], rk = bestAbilitySetup(f, "auto"), c = rk.find(x => x.n === ab) || rk[0];
       const syn = imm && typeMult(imm, f.types) > 1 ? 100 : 0;
-      return mfClamp(0.7 * abilityValue(f, ab) * 10 + 0.3 * syn); }
+      return mfClamp(0.8 * mfNorm(c.total, 30, 130) + 0.2 * syn); }
     case "pvp": return 0.3 * e.r.total + 0.2 * mfNorm(f.bst, 350, 700) + 0.2 * mfNorm(f.spe, 40, 140) + 0.15 * mfNorm(e.bulk, 200, 430) + 0.15 * mfNorm(e.defS, -20, 15);
     case "story": return 0.3 * mfNorm(f.bst, 300, 600) + 0.25 * mfNorm(e.bulk, 200, 430) + 0.25 * mfNorm(e.early, 30, 110) + 0.2 * mfNorm(e.hit.size, 2, 10);
     case "coverage": return 0.6 * mfNorm(e.hit.size, 2, 12) + 0.4 * mfNorm(e.stabHit.size, 0, 8);

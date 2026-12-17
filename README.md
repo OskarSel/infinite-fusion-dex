@@ -33,3 +33,6 @@ Głowa → HP, Sp. Atak, Sp. Obrona; ciało → Atak, Obrona, Szybkość. Stat =
 - Alternatywne formy (Mega itp.), ewolucje powyżej dexa #501, ruchy z nowszych generacji
 - Ocena asystenta jest heurystyką (statystyki, słabości, moc ruchów STAB, pokrycie typów) – do dostrojenia
 - Zweryfikować wzór typów i listę Pokémonów z aktualną wersją gry
+
+## Asystent ruchów uwzględnia zdolności
+Najlepszy moveset jest liczony per zdolność (Technician, Iron Fist, Sheer Force, Reckless, Strong Jaw, Mega Launcher, Tough Claws, Skill Link, Adaptability, Aerilate/Pixilate/…, Hustle, Compound Eyes itd.) wg handlerów z gry. Zdolność można wybrać ręcznie lub zostawić „Auto”.

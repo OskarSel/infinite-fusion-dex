@@ -40,8 +40,13 @@ for k, v in raw_moves.items():
     name = slug(a["@real_name"])
     if name == "return": p = 102          # variable power (friendship); max value
     elif p <= 1: p = 0                    # other variable-power moves are not modelled
+    fc = txt(a["@function_code"])
+    hits = {"0BD": 2, "0BE": 2, "0BF": 3, "0C0": 3.17}.get(fc, 0)       # multi-hit function codes (0C0 = 2-5 hits, avg of the game's table)
     moves[k] = {"n": name, "t": sym(a["@type"]).lower(), "c": CAT[a["@category"]], "p": p,
-                "a": a["@accuracy"], "pp": a["@total_pp"], "d": txt(a["@real_description"])}
+                "a": a["@accuracy"], "pp": a["@total_pp"], "d": txt(a["@real_description"]),
+                "f": txt(a["@flags"]),                       # a contact, i biting, j punching, k sound, m pulse, ...
+                "e": a["@effect_chance"],                    # secondary-effect chance (Sheer Force)
+                "k": hits, "r": 1 if fc in ("0FA", "0FB", "0FC", "0FD", "0FE") else 0}  # recoil (Reckless)
     mid[sym(a["@id"])] = k
 
 # ---- species ----

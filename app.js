@@ -350,6 +350,7 @@ const AB_PREF = Object.fromEntries(Object.entries(AB_PREF_RAW).map(([k, v]) => [
 // Context-aware ability value: generic preference adjusted by the fusion's typing and attacking class.
 function abilityValue(f, n) {
   let s = AB_PREF[n] ?? 1;
+  if (MOVE_ABS.has(n)) s = Math.min(s, 1.5);               // their value comes from the moveset they boost (see bestAbilitySetup)
   const imm = IMMUNE_AB[n];
   if (imm) { const m = typeMult(imm, f.types);
     s = m === 0 ? 0.3 : m > 1 ? s + 6 : m < 1 ? s * 0.5 : s; }   // already immune/resistant -> nearly useless; weak -> very useful
@@ -360,23 +361,57 @@ function abilityValue(f, n) {
   if (n === "adaptability") s = f.types.length === 1 ? s + 1 : s - 1;
   return s;
 }
-function moveEff(m, f, cls) {
-  if (!m || m.p <= 0 || !m.a || NO_MOVE.has(m.n) || (cls && m.c !== cls)) return 0;
-  return m.p * Math.min(m.a, 100) / 100 * (f.types.includes(m.t) ? 1.5 : 1) * (PEN[m.n] ?? 1);
+// Ability effects on moves, mirrored from the game's BattleHandlers (003_BattleHandlers_Abilities.rb)
+const SELFDROP = new Set(["overheat", "draco-meteor", "leaf-storm", "psycho-boost", "close-combat", "superpower", "hammer-arm", "v-create"]);
+const MOVE_ABS = new Set(["technician", "ironfist", "sheerforce", "reckless", "toughclaws", "strongjaw", "megalauncher", "hugepower", "purepower", "hustle",
+  "steelworker", "waterbubble", "adaptability", "skilllink", "compoundeyes", "noguard", "contrary", "aerilate", "pixilate", "refrigerate", "galvanize", "normalize"]);
+const ABTYPE = { aerilate: "flying", pixilate: "fairy", refrigerate: "ice", galvanize: "electric" };
+function abMove(ab, m) { // -> { t: effective type, pow: base-power mult, atk: attack mult, acc: accuracy mult }
+  const x = { t: m.t, pow: 1, atk: 1, acc: 1 }, fl = m.f || "";
+  if (!ab) return x;
+  if (ABTYPE[ab] && m.t === "normal") { x.t = ABTYPE[ab]; x.pow *= 1.2; }
+  if (ab === "normalize") { x.t = "normal"; x.pow *= 1.2; }
+  if (ab === "technician" && m.p * x.pow <= 60) x.pow *= 1.5;
+  if (ab === "ironfist" && fl.includes("j")) x.pow *= 1.2;
+  if (ab === "megalauncher" && fl.includes("m")) x.pow *= 1.5;
+  if (ab === "reckless" && m.r) x.pow *= 1.2;
+  if (ab === "sheerforce" && m.e > 0) x.pow *= 1.3;
+  if (ab === "strongjaw" && fl.includes("i")) x.pow *= 1.5;
+  if (ab === "toughclaws" && fl.includes("a")) x.pow *= 4 / 3;
+  if ((ab === "hugepower" || ab === "purepower") && m.c === "physical") x.atk *= 2;
+  if (ab === "hustle" && m.c === "physical") { x.atk *= 1.5; x.acc *= 0.8; }
+  if (ab === "steelworker" && x.t === "steel") x.atk *= 1.5;
+  if (ab === "waterbubble" && x.t === "water") x.atk *= 2;
+  if (ab === "compoundeyes") x.acc *= 1.3;
+  return x;
 }
-function bestMoveset(f, pref) {
+function moveEff(m, f, cls, ab) {
+  if (!m || m.p <= 0 || NO_MOVE.has(m.n) || (cls && m.c !== cls)) return 0;
+  const x = abMove(ab, m), base = m.a || 100;           // accuracy 0 in the data = never misses
+  const acc = ab === "noguard" ? 1 : Math.min(100, base * x.acc) / 100;
+  const hits = ab === "skilllink" && m.k ? 5 : (m.k || 1);
+  const stab = f.types.includes(x.t) ? (ab === "adaptability" ? 2 : 1.5) : 1;
+  const pen = ab === "contrary" && SELFDROP.has(m.n) ? 1.2 : (PEN[m.n] ?? 1);
+  return m.p * x.pow * x.atk * hits * acc * stab * pen;
+}
+function bestMoveset(f, pref, ab = null) {
   const all = fusedMoves(f).map(e => ({ e, m: MOVES[e.id] })).filter(x => x.m);
   const cls = pref === "auto" ? (f.atk >= f.spa ? "physical" : "special") : pref;
   const stat = cls === "physical" ? f.atk : f.spa;
-  const cand = all.map(x => ({ ...x, s: moveEff(x.m, f, cls) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+  const cand = all.map(x => ({ ...x, t: abMove(ab, x.m).t, s: moveEff(x.m, f, cls, ab) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
   const picks = [], used = new Set(), covered = new Set();
-  const add = (x, why) => { picks.push({ ...x, why }); used.add(x.m.n); if (x.s) TYPES.forEach(d => { if ((CHART[x.m.t]?.[d] ?? 1) > 1) covered.add(d); }); };
-  f.types.forEach(t => { const x = cand.find(c => c.m.t === t && !used.has(c.m.n)); if (x && picks.length < 2) add(x, `STAB ${t}`); });
+  const add = (x, why) => {
+    if (ab && x.s) { const r = x.s / (moveEff(x.m, f, cls, null) || x.s), xm = abMove(ab, x.m);
+      if (r > 1.12) why += ` · ${abName(ab)} ×${r.toFixed(2)} (${x.m.p} → ${Math.round(x.m.p * xm.pow * xm.atk)})`;
+      else if (r < 0.88) why += ` · ${abName(ab)} osłabia ×${r.toFixed(2)}`; }
+    picks.push({ ...x, why, effP: x.s ? Math.round(x.m.p * abMove(ab, x.m).pow * abMove(ab, x.m).atk) : 0 });
+    used.add(x.m.n); if (x.s) TYPES.forEach(d => { if ((CHART[x.t]?.[d] ?? 1) > 1) covered.add(d); }); };
+  f.types.forEach(t => { const x = cand.find(c => c.t === t && !used.has(c.m.n)); if (x && picks.length < 2) add(x, `STAB ${t}`); });
   if (!picks.length && cand.length) add(cand[0], "najmocniejszy atak");
   if (picks.length < 2) { const x = cand.find(c => !used.has(c.m.n)); if (x) add(x, "dodatkowy atak"); }
   const cov = () => { let best = null, bs = 0;
     cand.forEach(c => { if (used.has(c.m.n) || c.s < 45) return;
-      const nw = TYPES.filter(d => !covered.has(d) && (CHART[c.m.t]?.[d] ?? 1) > 1);
+      const nw = TYPES.filter(d => !covered.has(d) && (CHART[c.t]?.[d] ?? 1) > 1);
       const sc = nw.length * 12 + c.s * 0.4; if (nw.length && sc > bs) { bs = sc; best = { c, nw }; } });
     return best; };
   const c1 = cov(); if (c1) add(c1.c, `pokrycie: ${c1.nw.join(", ")}`);
@@ -392,42 +427,52 @@ function bestMoveset(f, pref) {
   while (picks.length < 4) { const c = cov(); if (c) { add(c.c, `pokrycie: ${c.nw.join(", ")}`); continue; }
     const x = cand.find(c => !used.has(c.m.n)); if (!x) break; add(x, "dodatkowy atak"); }
   if (picks.length === 4 && util && picks[3].why !== util[1] && false) {}
-  const ab = abilityPick(f);
+  const dmgPicks = picks.filter(p => p.s > 0), dmgAvg = dmgPicks.length ? dmgPicks.reduce((s, p) => s + p.s, 0) / dmgPicks.length : 0;
   const speedy = f.spe >= 90;
   const nature = cls === "physical" ? (speedy ? "Jolly (+Spe −SpA)" : "Adamant (+Atk −SpA)") : (speedy ? "Timid (+Spe −Atk)" : "Modest (+SpA −Atk)");
   const evs = stat < 100 && bulky >= 260 ? `252 HP / 252 ${cls === "physical" ? "Def" : "SpD"} / 4 ${cls === "physical" ? "Atk" : "SpA"}` : `252 ${cls === "physical" ? "Atk" : "SpA"} / 252 ${speedy ? "Spe" : "HP"} / 4 HP`;
-  return { picks, cls, ab, nature, evs };
+  return { picks, cls, ab: ab ? [ab] : [], abilityUsed: ab, dmgAvg, nature, evs };
 }
-function abilityPick(f) {
-  const set = new Map();
-  fusedAbilities(f).forEach(({ n }) => set.set(n, abilityValue(f, n)));
-  return [...set].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n]) => n);
+const ABSETUP = new Map();
+// Ranks every ability of the fusion by (damage of the moveset it enables) + (its own value); returns [{ n, total, dmgAvg, ms, ...tag }]
+function bestAbilitySetup(f, pref = "auto") {
+  const key = `${f.h.id}-${f.b.id}-${pref}`; let r = ABSETUP.get(key); if (r) return r;
+  const neutral = bestMoveset(f, pref, null);
+  r = fusedAbilities(f).map(x => { const ms = MOVE_ABS.has(x.n) ? bestMoveset(f, pref, x.n) : neutral;
+    const v = abilityValue(f, x.n);
+    return { ...x, ms, v, dmgAvg: ms.dmgAvg, total: ms.dmgAvg * 1.2 + v * 7 }; }).sort((p, q) => q.total - p.total);
+  ABSETUP.set(key, r); return r;
 }
+function abilityPick(f) { return bestAbilitySetup(f, "auto").slice(0, 2).map(x => x.n); }
 function renderBest() {
-  const f = cur(), r = bestMoveset(f, $("brole").value);
+  const f = cur(), pref = $("brole").value, rank = bestAbilitySetup(f, pref), sel = $("bab"), prev = sel.value;
+  sel.innerHTML = `<option value="auto">Auto (najlepsza)</option>` + rank.map(x => `<option value="${x.n}">${abName(x.n)}</option>`).join("");
+  sel.value = [...sel.options].some(o => o.value === prev) ? prev : "auto";
+  const bd = autoBuild(f, pref, sel.value === "auto" ? null : sel.value), r = bd._ms;
   if (!r.picks.length) { $("best").innerHTML = `<p class="hint">Ta fuzja nie ma sensownych ruchów atakujących.</p>`; return; }
-  $("best").innerHTML = `<div class="moveset">` + r.picks.map(({ m, e, why }) => `<div class="mv"><div><b>${cap(m.n)}</b> ${badge(m.t)}</div>
-    <div class="mini">${m.p ? `${m.c} · moc ${m.p} · cel. ${m.a || "—"}` : "status"} · ${"l" in e.kinds ? `Lv ${e.kinds.l}` : e.kinds.t != null ? "TM/Tutor" : e.kinds.u != null ? "tutor" : "egg"}</div>
+  $("best").innerHTML = `<div class="moveset">` + r.picks.map(({ m, e, why, effP }) => `<div class="mv"><div><b>${cap(m.n)}</b> ${badge(m.t)}</div>
+    <div class="mini">${m.p ? `${m.c} · moc ${m.p}${effP && effP !== m.p ? ` → <b>${effP}</b>` : ""} · cel. ${m.a || "—"}` : "status"} · ${"l" in e.kinds ? `Lv ${e.kinds.l}` : e.kinds.t != null ? "TM/Tutor" : e.kinds.u != null ? "tutor" : "egg"}</div>
     <div class="why">${why}</div></div>`).join("") + `</div>
-    <div class="hint">Styl: ${r.cls === "physical" ? "fizyczny" : "specjalny"}</div>` + bestSetupHtml(f, r);
+    <div class="hint">Styl: ${r.cls === "physical" ? "fizyczny" : "specjalny"} · moveset dobrany pod zdolność <b>${abName(bd.ability)}</b> (efekty zdolności liczone jak w grze)</div>` + bestSetupHtml(f, r, bd, rank);
 }
-function bestSetupHtml(f, r) {
-  const bd = autoBuild(f, $("brole").value), fin = finalStats(bd), [u, d] = NATURES[bd.nature];
+function bestSetupHtml(f, r, bd, rank) {
+  const fin = finalStats(bd), [u, d] = NATURES[bd.nature];
   const phys = r.cls === "physical", tank = (phys ? f.atk : f.spa) < 100 && f.hp + f.def + f.spd >= 260, fast = f.spe >= 90;
   const altNat = tank ? (phys ? "Impish" : "Careful") : fast ? (phys ? "Adamant" : "Modest") : (phys ? "Jolly" : "Timid");
   const natWhy = tank ? `Wytrzymała fuzja — podbija ${SN[u]}, obniża nieużywany atak (${SN[d]}).`
     : `${u === 5 ? "Szybkość" : SN[u]} jest kluczowa (${fast ? "fuzja jest szybka — nie warto jej tracić" : "maksymalna moc ataku"}); obniżony ${SN[d]} nie jest używany przez moveset.`;
-  const abs = fusedAbilities(f).map(x => ({ ...x, s: abilityValue(f, x.n) })).sort((x, y) => y.s - x.s);
-  const best = abs[0], TAG = { reg: "zwykła", alt: "druga", hid: "ukryta" };
-  const imm = best && IMMUNE_AB[best.n];
-  const abWhy = best ? `${abDesc(best.n)}${imm && typeMult(imm, f.types) > 1 ? ` Dodatkowo daje odporność na typ ${imm}, na który fuzja jest słaba.` : ""}` : "";
+  const TAG = { reg: "zwykła", alt: "druga", hid: "ukryta" };
+  const cur0 = rank.find(x => x.n === bd.ability) || rank[0], top = rank[0];
+  const imm = cur0 && IMMUNE_AB[cur0.n];
+  const abWhy = cur0 ? `${abDesc(cur0.n)}${imm && typeMult(imm, f.types) > 1 ? ` Daje też odporność na typ ${imm}, na który fuzja jest słaba.` : ""}` : "";
+  const abNames = x => x.ms.picks.filter(p => p.s > 0).map(p => cap(p.m.n)).join(", ");
   return `<div class="cols2" style="margin-top:10px">
     <div class="mv"><div class="mini">Najlepszy charakter</div><div><b>${natLabel(bd.nature)}</b></div><div class="mini">${natWhy}</div>
       <div class="mini">Alternatywa: ${natLabel(altNat)} · staty Lv ${bd.lvl}: ${fin.map((v, i) => `${["HP", "Atk", "Def", "SpA", "SpD", "Spe"][i]} ${v}`).join(" · ")}</div>
       <div class="mini">EV: <b>${r.evs}</b></div></div>
-    <div class="mv"><div class="mini">Najlepsza zdolność</div><div><b>${best ? abName(best.n) : "—"}</b> <span class="mini">${best ? `(${TAG[best.tag]} · ${best.from.join("+")})` : ""}</span></div>
+    <div class="mv"><div class="mini">${$("bab").value === "auto" ? "Najlepsza zdolność" : "Wybrana zdolność"}</div><div><b>${cur0 ? abName(cur0.n) : "—"}</b> <span class="mini">${cur0 ? `(${TAG[cur0.tag]} · ${cur0.from.join("+")})` : ""}</span></div>
       <div class="mini">${abWhy}</div>
-      ${abs.length > 1 ? `<div class="mini">Inne opcje: ${abs.slice(1).map(x => `${abName(x.n)} (${TAG[x.tag]})`).join(", ")}</div>` : ""}</div></div>`;
+      ${rank.length > 1 ? `<div class="mini" style="margin-top:4px">Porównanie zdolności (średnia siła ataków · ruchy):</div>` + rank.map(x => `<div class="mini">${x.n === cur0.n ? "▶" : "•"} <b>${abName(x.n)}</b> (${TAG[x.tag]}) — ${Math.round(x.dmgAvg)}${x.n === top.n ? " ★" : ""}${MOVE_ABS.has(x.n) ? ` · ${abNames(x)}` : ""}</div>`).join("") : ""}</div></div>`;
 }
 
 /* ---------- Partner ---------- */
@@ -517,7 +562,7 @@ function initExtras() {
   ["ah", "ab", "bh", "bb", "al", "bl"].forEach(id => $(id).oninput = renderDuel);
   $("cfind").onclick = findCounters;
   $("counters").onclick = e => { const k = e.target.dataset.seta; if (k) { const [h, b] = k.split("-"); $("ah").value = h; $("ab").value = b; renderDuel(); scrollTo(0, 0); } };
-  $("brole").onchange = renderBest;
+  $("brole").onchange = renderBest; $("bab").onchange = renderBest;
   $("pfind").onclick = findPartners;
   $("partners").onclick = e => { const c = e.target.closest(".sug");
     if (c && e.target.classList.contains("open")) { $("head").value = c.dataset.h; $("body").value = c.dataset.b; showTab("calc"); renderResult(); scrollTo(0, 0); } };
@@ -535,15 +580,16 @@ let BD = null, bdEdit = -1;
 const finalStats = bd => { const f = fuse(mons[bd.h - 1], mons[bd.b - 1]), [u, d] = NATURES[bd.nature];
   return f.stats.map((B, i) => { const core = Math.floor((2 * B + bd.ivs[i] + Math.floor(bd.evs[i] / 4)) * bd.lvl / 100);
     return i === 0 ? core + bd.lvl + 10 : Math.floor((core + 5) * (i === u ? 1.1 : i === d ? 0.9 : 1)); }); };
-function autoBuild(f, pref = "auto") {
-  const r = bestMoveset(f, pref), phys = r.cls === "physical", fast = f.spe >= 90;
+function autoBuild(f, pref = "auto", forceAb = null) {
+  const rank = bestAbilitySetup(f, pref), pick = forceAb ? (rank.find(x => x.n === forceAb) || rank[0]) : rank[0];
+  const r = pick ? { ...pick.ms, ab: [pick.n] } : bestMoveset(f, pref), phys = r.cls === "physical", fast = f.spe >= 90;
   const bulky = f.hp + f.def + f.spd, mainBase = phys ? f.atk : f.spa, tank = mainBase < 100 && bulky >= 260;
   const mi = phys ? 1 : 3, evs = [0, 0, 0, 0, 0, 0];
   let nature;
   if (tank) { evs[0] = 252; evs[phys ? 2 : 4] = 252; evs[mi] = 4; nature = phys ? "Bold" : "Calm"; }
   else { evs[mi] = 252; if (fast) { evs[5] = 252; evs[0] = 4; } else { evs[0] = 252; evs[2] = 4; }
     nature = phys ? (fast ? "Jolly" : "Adamant") : (fast ? "Timid" : "Modest"); }
-  const out = { h: f.h.id, b: f.b.id, lvl: 50, nature, ability: r.ab[0] || fusedAbilities(f)[0]?.n || "", ivs: [31, 31, 31, 31, 31, 31], evs,
+  const out = { h: f.h.id, b: f.b.id, lvl: 50, nature, ability: pick?.n || r.ab[0] || fusedAbilities(f)[0]?.n || "", ivs: [31, 31, 31, 31, 31, 31], evs,
     moves: [...r.picks.map(p => p.m && p.e.id), 0, 0, 0, 0].slice(0, 4) };
   Object.defineProperty(out, "_ms", { value: r }); // detailed picks (with reasons) for other modules
   return out;
@@ -634,10 +680,10 @@ function rateBuild(bd) {
   if (d === 5 && f.spe >= 80 && !tank) tips.push("Charakter obniża Szybkość, a ta fuzja jest szybka.");
   if (bd.ivs.some(v => v < 25)) tips.push("Część IV jest niska — 31 IV to standard.");
   // 5 zdolność (10)
-  const ap = abilityValue(f, bd.ability);
-  cat["Zdolność"] = [Math.min(10, 3 + ap * 0.7), 10];
-  const best = abilityPick(f)[0];
-  if (best && best !== bd.ability && abilityValue(f, best) > ap + 1) tips.push(`Rozważ zdolność ${abName(best)}.`);
+  const rk = bestAbilitySetup(f, "auto"), curA = rk.find(x => x.n === bd.ability), topA = rk[0];
+  const ratio = curA && topA && topA.total > 0 ? Math.max(0, Math.min(1, curA.total / topA.total)) : 0.4;
+  cat["Zdolność"] = [3 + 7 * ratio, 10];
+  if (topA && curA && topA.n !== curA.n && topA.total > curA.total * 1.1) tips.push(`Rozważ zdolność ${abName(topA.n)} (lepiej współgra z ruchami/typami).`);
   const total = Math.round(Object.values(cat).reduce((s, [v]) => s + v, 0));
   const grade = total >= 90 ? "S" : total >= 80 ? "A" : total >= 70 ? "B" : total >= 55 ? "C" : total >= 40 ? "D" : "F";
   if (!tips.length) tips.push("Świetny build — nie widzę oczywistych błędów.");
