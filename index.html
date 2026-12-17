@@ -152,11 +152,11 @@
       <p class="hint">Porównaj dwie fuzje, zobacz uproszczone obliczenia obrażeń (neutralny charakter, 31 IV, 0 EV, bez przedmiotów i zdolności) i znajdź kontry na przeciwnika.</p>
       <div class="duelgrid">
         <div class="side"><h3>Fuzja A (Twoja)</h3>
-          <label>Głowa <select id="ah"></select></label><label>Ciało <select id="ab"></select></label>
+          <label>Głowa <input id="sah" class="psearch" list="monlist" placeholder="Szukaj…" autocomplete="off"><select id="ah"></select></label><label>Ciało <input id="sab" class="psearch" list="monlist" placeholder="Szukaj…" autocomplete="off"><select id="ab"></select></label>
           <label>Poziom <input id="al" type="number" value="50" min="1" max="100"></label>
           <button id="afromcalc">Pobierz z kalkulatora</button></div>
         <div class="side"><h3>Fuzja B (przeciwnik)</h3>
-          <label>Głowa <select id="bh"></select></label><label>Ciało <select id="bb"></select></label>
+          <label>Głowa <input id="sbh" class="psearch" list="monlist" placeholder="Szukaj…" autocomplete="off"><select id="bh"></select></label><label>Ciało <input id="sbb" class="psearch" list="monlist" placeholder="Szukaj…" autocomplete="off"><select id="bb"></select></label>
           <label>Poziom <input id="bl" type="number" value="50" min="1" max="100"></label>
           <button id="bfromcalc">Pobierz z kalkulatora</button></div>
       </div>
@@ -197,7 +197,7 @@
       </div>
       <div class="field"><span>Blokady: Pokémon oznaczony „bez fuzji” (w liście) zostaje sam. Możesz też zablokować konkretną parę (zachowaj fuzję):</span>
         <div class="filters">
-          <label>A <select id="mfla"></select></label><label>B <select id="mflb"></select></label>
+          <label>A <input id="smfa" class="psearch" placeholder="Wpisz nazwę…" autocomplete="off"><select id="mfla"></select></label><label>B <input id="smfb" class="psearch" placeholder="Wpisz nazwę…" autocomplete="off"><select id="mflb"></select></label>
           <label>Orientacja <select id="mflo"><option value="auto">najlepsza</option><option value="a">A = głowa</option><option value="b">B = głowa</option></select></label>
           <button id="mflock">Zablokuj parę</button></div>
         <div id="mflocks"></div></div>

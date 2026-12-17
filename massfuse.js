@@ -413,6 +413,8 @@ function mfRenderList() {
     <button data-act="rm" data-u="${x.u}">✕</button></div>`).join("") || `<span class="hint">Lista jest pusta.</span>`;
   const opts = MF.list.map(x => `<option value="${x.u}">#${x.u} ${cap(mfMon(x.id).name)}${x.shiny ? " ✨" : ""}</option>`).join("");
   $("mfla").innerHTML = $("mflb").innerHTML = opts;
+  [["smfa", "mfla"], ["smfb", "mflb"]].forEach(([i, s]) => { $(i).oninput = () => { const v = $(i).value.trim().toLowerCase(); if (!v) return;
+    const o = [...$(s).options].find(x => x.text.toLowerCase().replace(/^#\d+ /, "").startsWith(v)) || [...$(s).options].find(x => x.text.toLowerCase().includes(v)); if (o) $(s).value = o.value; }; });
   $("mflocks").innerHTML = MF.locks.map((l, i) => { const a = MF.list.find(x => x.u === l.a), b = MF.list.find(x => x.u === l.b); if (!a || !b) return "";
     return `<div class="lockrow">🔒 <b>${cap(mfMon(a.id).name)}</b> #${a.u} + <b>${cap(mfMon(b.id).name)}</b> #${b.u} <span class="mini">(${l.ori === "auto" ? "najlepsza orientacja" : l.ori === "a" ? "A = głowa" : "B = głowa"})</span> <button data-act="unlock" data-i="${i}">✕</button></div>`; }).join("");
   mfSave();

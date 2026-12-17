@@ -561,6 +561,7 @@ function initExtras() {
   const fromCalc = p => { $(p + "h").value = $("head").value; $(p + "b").value = $("body").value; renderDuel(); };
   $("afromcalc").onclick = () => fromCalc("a"); $("bfromcalc").onclick = () => fromCalc("b");
   ["ah", "ab", "bh", "bb", "al", "bl"].forEach(id => $(id).oninput = renderDuel);
+  bindSearch([["sah", "ah"], ["sab", "ab"], ["sbh", "bh"], ["sbb", "bb"]], renderDuel);
   $("cfind").onclick = findCounters;
   $("counters").onclick = e => { const k = e.target.dataset.seta; if (k) { const [h, b] = k.split("-"); $("ah").value = h; $("ab").value = b; renderDuel(); scrollTo(0, 0); } };
   $("brole").onchange = renderBest; $("bab").onchange = renderBest;
